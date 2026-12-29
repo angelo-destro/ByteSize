@@ -80,9 +80,7 @@
   --dicon-shadow: 0 8px 20px rgba(17, 158, 124, 0.3);
   --drop-ink: #f7f8fa;
   --drop-sub: #a3adb8;
-  --how-line: rgba(255, 255, 255, 0.1);
-  --how-ink: #99a3ae;
-  --how-strong: #d9e1e8;
+
 
   /* stat tiles */
   --stat-bg: #15181d;
@@ -207,9 +205,7 @@
   --dicon-shadow: 0 8px 20px rgba(11, 140, 125, 0.26);
   --drop-ink: #0f2f28;
   --drop-sub: #527269;
-  --how-line: rgba(13, 64, 52, 0.12);
-  --how-ink: #5a7b73;
-  --how-strong: #0d4f43;
+
 
   --stat-bg: #ffffff;
   --stat-line: rgba(13, 64, 52, 0.1);
@@ -264,7 +260,6 @@
 :root[data-theme="light"] .qline strong,
 :root[data-theme="light"] .btn,
 :root[data-theme="light"] .drop .dtext b,
-:root[data-theme="light"] .drop .how b,
 :root[data-theme="light"] .sc,
 :root[data-theme="light"] .lbl,
 :root[data-theme="light"] .stat .k,
@@ -1055,23 +1050,19 @@ input[type="range"]#qualityRange {
   line-height: 1.4;
 }
 
-.drop .how {
-  margin-left: auto;
-  flex: none;
-  font-size: 10.5px;
-  color: var(--how-ink);
-  text-align: right;
-  line-height: 1.55;
-  border-left: 1px solid var(--how-line);
-  padding-left: 16px;
-  max-width: 230px;
+/* In the sidebar the dropzone runs compact (icon + text) so the preview
+   keeps the height it frees up in the main column. */
+.side .drop {
+  min-height: 0;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 13px;
 }
 
-.drop .how b {
-  display: inline;
-  font-size: 11px;
-  color: var(--how-strong);
-  font-weight: 700;
+.side .dicon {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
 }
 
 .stats {
@@ -1414,7 +1405,6 @@ input[type="range"]#qualityRange {
   font-size: 12.5px;
 }
 
-.main.focus-preview .drop,
 .main.focus-preview .queue,
 .main.focus-preview .foot {
   display: none;
@@ -1597,10 +1587,6 @@ input[type="range"]#qualityRange {
   .drop {
     padding: 12px 16px;
     gap: 12px;
-  }
-
-  .drop .how {
-    display: none;
   }
 }
 

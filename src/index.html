@@ -85,6 +85,14 @@
 
       <div class="wrap">
         <aside class="panel side" aria-label="Resize settings">
+          <section id="dropzone" class="drop" tabindex="0" aria-label="Drop image files or a folder here">
+            <span class="dicon" aria-hidden="true"><svg><use href="#sym-down" /></svg></span>
+            <div class="dtext">
+              <b>Drop files or a folder here</b>
+              <span>Drop 10 files or a whole folder — one target size applies to all of them.</span>
+            </div>
+          </section>
+
           <h2 class="ct">Resize settings</h2>
 
           <div class="fld">
@@ -191,18 +199,6 @@
         </aside>
 
         <main class="main">
-          <section id="dropzone" class="drop" tabindex="0" aria-label="Drop image files or a folder here">
-            <span class="dicon" aria-hidden="true"><svg><use href="#sym-down" /></svg></span>
-            <div class="dtext">
-              <b>Drop files or a folder here</b>
-              <span>Drop 10 files or a whole folder — one target size applies to all of them.</span>
-            </div>
-            <div class="how">
-              <b>Flat memory, even for 100 files.</b><br />
-              Processed in small parallel batches on this machine.
-            </div>
-          </section>
-
           <section id="previewPane" class="panel previewpane" aria-labelledby="previewHeading">
             <div class="pp-head">
               <h2 id="previewHeading" class="ct">Preview</h2>
@@ -229,7 +225,7 @@
             </div>
             <ul id="itemList" class="rows"></ul>
             <div id="emptyState" class="empty">
-              <p><b>Nothing queued yet.</b> Drop files above and they’ll appear here with their before → after sizes.</p>
+              <p><b>Nothing queued yet.</b> Drop files in the sidebar and they’ll appear here with their before → after sizes.</p>
             </div>
           </section>
 
