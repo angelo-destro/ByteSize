@@ -202,6 +202,7 @@
               <h2 id="previewHeading" class="ct">Preview</h2>
               <span id="previewTitle" class="pp-name">No image selected</span>
               <span id="previewCaption" class="pp-cap">Add images to preview the result.</span>
+              <button id="previewCollapse" class="pp-expand" type="button" aria-expanded="true" aria-controls="previewPane" title="Collapse preview panel">Collapse</button>
               <button id="previewExpand" class="pp-expand" type="button" aria-expanded="false" title="Expand preview to fill the window area">Expand</button>
             </div>
             <div id="previewStage" class="pp-stage">
@@ -215,11 +216,16 @@
             </div>
           </section>
 
-          <section class="panel queue" aria-labelledby="queueHeading">
+          <div id="panelSplitter" class="splitter" role="separator" aria-orientation="horizontal" aria-label="Resize preview and queue panels" aria-valuemin="72" aria-valuemax="400" aria-valuenow="150" tabindex="0" title="Drag to resize panels · Double-click to reset · Arrow keys resize">
+            <span class="grip" aria-hidden="true"></span>
+          </div>
+
+          <section id="queuePanel" class="panel queue" aria-labelledby="queueHeading">
             <div class="qhead">
               <h2 id="queueHeading" class="ct">Queue</h2>
               <span id="queueCount" class="chip">0 images</span>
               <span id="queueMeta" class="meta">Nothing queued yet</span>
+              <button id="queueCollapse" class="pp-expand" type="button" aria-expanded="true" aria-controls="queuePanel" title="Collapse queue panel">Collapse</button>
             </div>
             <ul id="itemList" class="rows"></ul>
             <div id="emptyState" class="empty">

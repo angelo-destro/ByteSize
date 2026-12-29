@@ -1151,15 +1151,77 @@ input[type="range"]#qualityRange {
 
 /* ---------- queue ---------- */
 
-.queue {
+.main .queue {
   flex: none;
-  height: clamp(124px, 24vh, 184px);
+  height: var(--queue-h, clamp(124px, 24vh, 184px));
   min-height: 0;
   padding: 13px 14px 13px;
   display: flex;
   flex-direction: column;
   gap: 10px;
   overflow: hidden;
+}
+
+/* Draggable split between preview and queue; negative margins cancel the
+   column gaps so the splitter costs no extra layout height. */
+.splitter {
+  flex: none;
+  height: 18px;
+  margin: -14px 0;
+  display: grid;
+  place-items: center;
+  cursor: row-resize;
+  touch-action: none;
+  position: relative;
+  z-index: 2;
+  border-radius: 6px;
+}
+
+.splitter .grip {
+  width: 44px;
+  height: 3px;
+  border-radius: 99px;
+  background: var(--scroll);
+  transition: width 0.15s ease, background 0.15s ease;
+}
+
+.splitter:hover .grip,
+.splitter:focus-visible .grip {
+  width: 68px;
+  background: var(--mint);
+}
+
+.splitter:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.splitter.split-hidden {
+  display: none;
+}
+
+/* Collapsed panels keep only their header row. */
+.main .previewpane.collapsed {
+  flex: none;
+}
+
+.main .previewpane.collapsed .pp-stage {
+  display: none;
+}
+
+.main .queue.collapsed {
+  height: auto;
+}
+
+.main .queue.collapsed .rows,
+.main .queue.collapsed .empty {
+  display: none;
+}
+
+/* With the preview hidden, the queue takes the freed height. */
+.main .previewpane.collapsed ~ .queue {
+  flex: 1 1 0;
+  height: auto;
 }
 
 .qhead {
@@ -1618,7 +1680,7 @@ input[type="range"]#qualityRange {
     gap: 6px;
   }
 
-  .queue {
+  .main .queue {
     height: 104px;
   }
 
@@ -1655,8 +1717,12 @@ input[type="range"]#qualityRange {
     min-height: 240px;
   }
 
-  .queue {
+  .main .queue {
     height: auto;
+  }
+
+  .splitter {
+    display: none;
   }
 
   .pp-stage {

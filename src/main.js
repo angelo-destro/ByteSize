@@ -46,6 +46,10 @@ const els = {
   previewTitle: $("previewTitle"),
   previewEmpty: $("previewEmpty"),
   previewExpand: $("previewExpand"),
+  previewCollapse: $("previewCollapse"),
+  queueCollapse: $("queueCollapse"),
+  queuePanel: $("queuePanel"),
+  panelSplitter: $("panelSplitter"),
   mainCol: document.querySelector(".main"),
   winMin: $("winMin"),
   winMax: $("winMax"),
@@ -627,6 +631,126 @@ function setupDragDrop() {
   }
 }
 
+/* ---------- panel split (preview / queue) ---------- */
+
+const LAYOUT_KEY = "bytesize.layout";
+let layout = { queueH: null, previewCollapsed: false, queueCollapsed: false };
+
+function clampQueueHeight(h) {
+  const mainH = els.mainCol ? els.mainCol.clientHeight : 0;
+  const max = Math.max(96, mainH - 220);
+  return Math.round(Math.min(max, Math.max(72, h)));
+}
+
+function saveLayout() {
+  try {
+    localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout));
+  } catch (err) {}
+}
+
+function applyLayout() {
+  if (!els.mainCol || !els.queuePanel || !els.previewPane || !els.panelSplitter) return;
+
+  if (layout.queueH == null) els.mainCol.style.removeProperty("--queue-h");
+  else els.mainCol.style.setProperty("--queue-h", layout.queueH + "px");
+
+  els.previewPane.classList.toggle("collapsed", layout.previewCollapsed);
+  els.queuePanel.classList.toggle("collapsed", layout.queueCollapsed);
+  els.panelSplitter.classList.toggle("split-hidden", layout.previewCollapsed || layout.queueCollapsed);
+
+  els.previewCollapse.textContent = layout.previewCollapsed ? "Show" : "Collapse";
+  els.previewCollapse.setAttribute("aria-expanded", String(!layout.previewCollapsed));
+  els.previewCollapse.title = layout.previewCollapsed ? "Show preview panel" : "Collapse preview panel";
+
+  els.queueCollapse.textContent = layout.queueCollapsed ? "Show" : "Collapse";
+  els.queueCollapse.setAttribute("aria-expanded", String(!layout.queueCollapsed));
+  els.queueCollapse.title = layout.queueCollapsed ? "Show queue panel" : "Collapse queue panel";
+
+  const h = layout.queueH != null ? layout.queueH : Math.round(els.queuePanel.getBoundingClientRect().height);
+  els.panelSplitter.setAttribute("aria-valuenow", String(h));
+  els.panelSplitter.setAttribute("aria-valuemax", String(clampQueueHeight(100000)));
+  els.panelSplitter.setAttribute("aria-valuetext", "Queue panel " + h + " pixels tall");
+}
+
+function setupPanelLayout() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LAYOUT_KEY) || "null");
+    if (saved && typeof saved === "object") {
+      layout.previewCollapsed = !!saved.previewCollapsed;
+      layout.queueCollapsed = !!saved.queueCollapsed;
+      if (typeof saved.queueH === "number" && saved.queueH > 0) layout.queueH = clampQueueHeight(saved.queueH);
+    }
+  } catch (err) {}
+
+  applyLayout();
+
+  els.previewCollapse.addEventListener("click", () => {
+    layout.previewCollapsed = !layout.previewCollapsed;
+    applyLayout();
+    saveLayout();
+    requestAnimationFrame(() => refreshPreview());
+  });
+  els.queueCollapse.addEventListener("click", () => {
+    layout.queueCollapsed = !layout.queueCollapsed;
+    applyLayout();
+    saveLayout();
+  });
+
+  const splitter = els.panelSplitter;
+  let dragStartY = 0;
+  let dragStartH = 0;
+
+  const onMove = (e) => {
+    layout.queueH = clampQueueHeight(dragStartH + (dragStartY - e.clientY));
+    applyLayout();
+  };
+  const onUp = () => {
+    splitter.removeEventListener("pointermove", onMove);
+    splitter.removeEventListener("pointerup", onUp);
+    splitter.removeEventListener("pointercancel", onUp);
+    saveLayout();
+    splitter.focus({ preventScroll: true });
+  };
+
+  splitter.addEventListener("pointerdown", (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    dragStartY = e.clientY;
+    dragStartH = els.queuePanel.getBoundingClientRect().height;
+    try {
+      splitter.setPointerCapture(e.pointerId);
+    } catch (err) {}
+    splitter.addEventListener("pointermove", onMove);
+    splitter.addEventListener("pointerup", onUp);
+    splitter.addEventListener("pointercancel", onUp);
+  });
+  splitter.addEventListener("dblclick", () => {
+    layout.queueH = null;
+    applyLayout();
+    saveLayout();
+  });
+  splitter.addEventListener("keydown", (e) => {
+    const current = layout.queueH != null ? layout.queueH : els.queuePanel.getBoundingClientRect().height;
+    const step = e.shiftKey ? 1 : 10;
+    let next = null;
+    if (e.key === "ArrowUp") next = current + step;
+    else if (e.key === "ArrowDown") next = current - step;
+    else if (e.key === "PageUp") next = current + 40;
+    else if (e.key === "PageDown") next = current - 40;
+    else if (e.key === "Home") next = 72;
+    else if (e.key === "End") next = 100000;
+    if (next == null) return;
+    e.preventDefault();
+    layout.queueH = clampQueueHeight(next);
+    applyLayout();
+    saveLayout();
+  });
+  window.addEventListener("resize", () => {
+    if (layout.queueH != null) layout.queueH = clampQueueHeight(layout.queueH);
+    applyLayout();
+  });
+}
+
 /* ---------- init ---------- */
 
 function init() {
@@ -646,6 +770,7 @@ function init() {
   });
   syncModeHint();
   els.previewExpand.addEventListener("click", () => togglePreviewFocus());
+  setupPanelLayout();
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && els.mainCol.classList.contains("focus-preview")) togglePreviewFocus(false);
   });
