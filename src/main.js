@@ -46,12 +46,15 @@ const els = {
   themeLabel: $("themeLabel"),
   versionBadge: $("versionBadge"),
   modeHint: $("modeHint"),
-  previewOverlay: $("previewOverlay"),
+  previewPane: $("previewPane"),
+  previewStage: $("previewStage"),
   previewCanvas: $("previewCanvas"),
   previewImg: $("previewImg"),
   previewCaption: $("previewCaption"),
   previewTitle: $("previewTitle"),
-  previewClose: $("previewClose"),
+  previewEmpty: $("previewEmpty"),
+  previewExpand: $("previewExpand"),
+  mainCol: document.querySelector(".main"),
   winMin: $("winMin"),
   winMax: $("winMax"),
   winClose: $("winClose")
@@ -233,11 +236,13 @@ function chipFor(item) {
 }
 
 function renderList() {
+  ensurePreviewSelection();
   const frag = document.createDocumentFragment();
 
   items.forEach((item) => {
     const li = document.createElement("li");
     li.className = "row" + (item.error ? " has-error" : "");
+    if (item === previewItem) li.setAttribute("aria-current", "true");
 
     const tile = document.createElement("div");
     tile.className = "th " + thumbClass(item.name);
@@ -256,12 +261,12 @@ function renderList() {
       tile.setAttribute("role", "button");
       tile.setAttribute("tabindex", "0");
       tile.setAttribute("aria-label", "Preview " + item.name);
-      tile.title = "Preview " + item.name;
-      tile.addEventListener("click", () => openPreview(item));
+      tile.title = "Show " + item.name + " in the preview";
+      tile.addEventListener("click", () => selectPreview(item));
       tile.addEventListener("keydown", (e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          openPreview(item);
+          selectPreview(item);
         }
       });
     } else {
@@ -324,45 +329,88 @@ function renderList() {
   syncPreview();
 }
 
-/* ---------- preview dialog + thumbnails ---------- */
+/* ---------- preview pane + thumbnails ---------- */
 
 let previewItem = null;
 let thumbQueue = [];
 let thumbActive = 0;
 
-function openPreview(item) {
-  if (!item || item.error || !item.thumb) return;
+function ensurePreviewSelection() {
+  if (previewItem && items.includes(previewItem) && !previewItem.error) return;
+  previewItem = items.find((it) => !it.error) || null;
+}
+
+function selectPreview(item) {
+  if (!item || item.error) return;
   previewItem = item;
-  refreshPreview();
-  els.previewOverlay.hidden = false;
-  els.previewClose.focus();
+  renderList();
+}
+
+function setEmptyText(title, sub) {
+  const b = els.previewEmpty && els.previewEmpty.querySelector("b");
+  const s = els.previewEmpty && els.previewEmpty.querySelector("span");
+  if (b) b.textContent = title;
+  if (s) s.textContent = sub;
+}
+
+function fitPreviewCanvas(dims) {
+  const stage = els.previewStage;
+  if (!stage || !els.previewCanvas) return;
+  const cs = getComputedStyle(stage);
+  const availW = stage.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+  const availH = stage.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0);
+  if (availW <= 0 || availH <= 0) return;
+  const w = dims && dims[0] > 0 ? dims[0] : 3;
+  const h = dims && dims[1] > 0 ? dims[1] : 2;
+  const scale = Math.min(availW / w, availH / h);
+  els.previewCanvas.style.width = Math.max(1, Math.floor(w * scale)) + "px";
+  els.previewCanvas.style.height = Math.max(1, Math.floor(h * scale)) + "px";
+  els.previewCanvas.style.setProperty("--ar", String(w / h));
 }
 
 function refreshPreview() {
-  if (!previewItem) return;
+  const canvas = els.previewCanvas;
+  if (!canvas) return;
+  if (!previewItem) {
+    els.previewTitle.textContent = "No image selected";
+    els.previewCaption.textContent = "Add images to preview the result.";
+    els.previewImg.removeAttribute("src");
+    canvas.className = "pcanvas fit is-empty";
+    setEmptyText("No preview yet", "Add images and click a thumbnail to see the result here.");
+    fitPreviewCanvas([3, 2]);
+    return;
+  }
   const item = previewItem;
   const box = targetDims();
   const mode = modeValue();
   const p = previewDims(item);
   els.previewTitle.textContent = item.name;
-  els.previewImg.src = item.thumb || "";
-  els.previewCanvas.className = "pcanvas " + mode;
-  if (p) els.previewCanvas.style.setProperty("--ar", String(p[0] / p[1]));
   els.previewCaption.textContent = p
     ? item.width + "×" + item.height + " → " + p[0] + "×" + p[1] +
       " · " + (MODE_LABELS[mode] || mode) + " · box " + box.width + "×" + box.height
     : item.name;
-}
-
-function closePreview() {
-  previewItem = null;
-  els.previewOverlay.hidden = true;
+  canvas.className = "pcanvas " + mode + (item.thumb ? " has-image" : " is-empty");
+  if (item.thumb) els.previewImg.src = item.thumb;
+  else {
+    els.previewImg.removeAttribute("src");
+    setEmptyText("Loading preview…", "Preparing a reduced-size copy of " + item.name + ".");
+  }
+  fitPreviewCanvas(p || [item.width || 3, item.height || 2]);
 }
 
 function syncPreview() {
-  if (els.previewOverlay.hidden) return;
-  if (!previewItem || !items.includes(previewItem)) closePreview();
-  else refreshPreview();
+  ensurePreviewSelection();
+  refreshPreview();
+}
+
+function togglePreviewFocus(force) {
+  if (!els.mainCol || !els.previewExpand) return;
+  const on = typeof force === "boolean" ? force : !els.mainCol.classList.contains("focus-preview");
+  els.mainCol.classList.toggle("focus-preview", on);
+  els.previewExpand.textContent = on ? "Collapse" : "Expand";
+  els.previewExpand.setAttribute("aria-expanded", String(on));
+  els.previewExpand.title = on ? "Return to the queue" : "Expand preview to fill the window area";
+  requestAnimationFrame(() => refreshPreview());
 }
 
 function queueThumbs() {
@@ -632,12 +680,9 @@ function init() {
     radio.addEventListener("change", () => { syncModeHint(); renderList(); });
   });
   syncModeHint();
-  els.previewClose.addEventListener("click", closePreview);
-  els.previewOverlay.addEventListener("click", (e) => {
-    if (e.target === els.previewOverlay) closePreview();
-  });
+  els.previewExpand.addEventListener("click", () => togglePreviewFocus());
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !els.previewOverlay.hidden) closePreview();
+    if (e.key === "Escape" && els.mainCol.classList.contains("focus-preview")) togglePreviewFocus(false);
   });
   els.qualityRange.addEventListener("input", syncQuality);
 
@@ -648,7 +693,10 @@ function init() {
       submitPastedPaths();
     }
   });
-  window.addEventListener("resize", syncPastePlaceholder);
+  window.addEventListener("resize", () => {
+    syncPastePlaceholder();
+    refreshPreview();
+  });
   syncPastePlaceholder();
 
   els.resizeBtn.addEventListener("click", resizeAll);

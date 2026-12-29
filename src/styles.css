@@ -1088,7 +1088,7 @@ input[type="range"]#qualityRange {
 
 .drop {
   flex: none;
-  min-height: 122px;
+  min-height: 96px;
   border: 1.5px dashed var(--drop-line);
   border-radius: 16px;
   background: var(--drop-bg);
@@ -1320,7 +1320,8 @@ input[type="range"]#qualityRange {
 /* ---------- queue ---------- */
 
 .queue {
-  flex: 1;
+  flex: none;
+  height: clamp(124px, 24vh, 184px);
   min-height: 0;
   padding: 13px 14px 13px;
   display: flex;
@@ -1467,79 +1468,126 @@ input[type="range"]#qualityRange {
   outline-offset: 2px;
 }
 
-/* ---------- preview overlay ---------- */
+/* ---------- preview pane ---------- */
 
-.poverlay[hidden] {
-  display: none;
+.previewpane {
+  flex: 1 1 0;
+  min-height: 190px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: hidden;
 }
 
-.poverlay {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  display: grid;
-  place-items: center;
-  padding: 20px;
-  background: var(--scrim);
-}
-
-.pcard {
-  width: min(540px, 94vw);
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  padding: 16px 18px 14px;
-  box-shadow: var(--shadow-panel);
-}
-
-.phead {
+.pp-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
+  flex: none;
+  min-width: 0;
 }
 
-.phead strong {
-  font-size: 13.5px;
+.pp-name {
+  font-size: 11.5px;
+  font-weight: 700;
   color: var(--strong);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.pclose {
+.pp-cap {
+  margin-left: auto;
+  font-size: 10.5px;
+  color: var(--dim2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pp-expand {
   flex: none;
-  width: 28px;
-  height: 28px;
-  display: grid;
-  place-items: center;
+  height: 24px;
+  padding: 0 10px;
   border-radius: 8px;
   border: 1px solid var(--line);
   background: transparent;
   color: var(--dim2);
+  font-size: 10.5px;
+  font-weight: 700;
   cursor: pointer;
-  padding: 0;
 }
 
-.pclose svg {
-  width: 12px;
-  height: 12px;
-}
-
-.pclose:hover {
+.pp-expand:hover {
   color: var(--strong);
   background: var(--tb-hover);
 }
 
+.pp-expand:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.pp-stage {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--ctl-bg);
+  overflow: hidden;
+}
+
+.pp-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: 3px;
+  padding: 16px;
+  text-align: center;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--dim2);
+}
+
+.pp-empty b {
+  color: var(--strong);
+  font-size: 12.5px;
+}
+
+.main.focus-preview .drop,
+.main.focus-preview .paste,
+.main.focus-preview .stats,
+.main.focus-preview .queue,
+.main.focus-preview .foot {
+  display: none;
+}
+
+.main.focus-preview .previewpane {
+  flex: 1 1 0;
+}
+
 .pcanvas {
-  margin: 14px auto 0;
-  width: min(100%, calc(54vh * var(--ar, 1)));
+  flex: none;
+  position: relative;
   aspect-ratio: var(--ar, 1);
   border: 1px solid var(--line);
   border-radius: 12px;
   overflow: hidden;
   background: var(--ctl-bg);
   display: flex;
+}
+
+.pcanvas.is-empty img {
+  display: none;
+}
+
+.pcanvas.has-image .pp-empty {
+  display: none;
 }
 
 .pcanvas img {
@@ -1558,18 +1606,9 @@ input[type="range"]#qualityRange {
     repeating-conic-gradient(var(--checker-a) 0% 25%, var(--checker-b) 0% 50%) 0 0 / 18px 18px;
 }
 
-.pcaption {
-  margin-top: 12px;
-  font-size: 12px;
-  color: var(--dim2);
-  text-align: center;
-}
-
-.phint {
-  margin-top: 4px;
-  font-size: 10.5px;
-  color: var(--dim);
-  text-align: center;
+.row[aria-current="true"] {
+  border-color: var(--thumb-ring);
+  box-shadow: inset 0 0 0 1px var(--thumb-ring);
 }
 
 .rmain {
@@ -1768,6 +1807,16 @@ input[type="range"]#qualityRange {
     gap: 8px;
   }
 
+  .previewpane {
+    min-height: 118px;
+    padding: 9px 12px;
+    gap: 6px;
+  }
+
+  .queue {
+    height: 104px;
+  }
+
   .drop {
     min-height: 96px;
     padding: 10px 16px;
@@ -1799,6 +1848,18 @@ input[type="range"]#qualityRange {
   .queue,
   .rows {
     overflow: visible;
+  }
+
+  .previewpane {
+    min-height: 240px;
+  }
+
+  .queue {
+    height: auto;
+  }
+
+  .pp-stage {
+    min-height: 170px;
   }
 
   .side .sp {
