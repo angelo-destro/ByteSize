@@ -36,12 +36,6 @@ const els = {
   queueMeta: $("queueMeta"),
   itemList: $("itemList"),
   emptyState: $("emptyState"),
-  sumState: $("sumState"),
-  sumBarWrap: $("sumBarWrap"),
-  sumBar: $("sumBar"),
-  sumBefore: $("sumBefore"),
-  sumAfter: $("sumAfter"),
-  sumSaved: $("sumSaved"),
   themeToggle: $("themeToggle"),
   themeLabel: $("themeLabel"),
   versionBadge: $("versionBadge"),
@@ -187,7 +181,7 @@ function renderStats() {
   const hasDone = done.some((it) => it.outputBytes != null);
   const saved = totalOrig - totalNew;
 
-  // Stat tiles
+  // Stat tiles (moved into the sidebar)
   els.statOriginal.textContent = fmtBytes(totalOrig);
   els.statResized.textContent = hasDone ? fmtBytes(totalNew) : "—";
   if (hasDone) {
@@ -195,23 +189,11 @@ function renderStats() {
     els.statSavedLabel.textContent = grew ? "Grew" : "Saved";
     els.statSaved.textContent = fmtBytes(Math.abs(saved));
     els.savedTile.classList.toggle("neg", grew);
-    els.sumSaved.textContent = (grew ? "grew " : "saved ") + fmtBytes(Math.abs(saved));
   } else {
     els.statSavedLabel.textContent = "Saved";
     els.statSaved.textContent = "—";
     els.savedTile.classList.remove("neg");
-    els.sumSaved.textContent = "";
   }
-
-  // Sidebar "This batch" summary
-  const pct = total ? Math.round((done.length / total) * 100) : 0;
-  els.sumBar.style.width = pct + "%";
-  els.sumBarWrap.setAttribute("aria-valuenow", String(pct));
-  els.sumBefore.textContent = fmtBytes(totalOrig);
-  els.sumAfter.textContent = hasDone ? fmtBytes(totalNew) : "—";
-  els.sumState.textContent = total
-    ? done.length + " of " + total + " resized"
-    : "Nothing queued yet";
 
   // Queue header
   const parts = [];

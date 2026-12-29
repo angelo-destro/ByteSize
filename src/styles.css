@@ -55,15 +55,7 @@
   --chk-off-line: rgba(255, 255, 255, 0.22);
   --lbl-small: #8e99a5;
 
-  /* batch summary + actions */
-  --sum-bg: #101216;
-  --sum-line: rgba(255, 255, 255, 0.08);
-  --sum-k: #99a3ae;
-  --sum-st: #b6bfc9;
-  --sum-ink: #a3adb8;
-  --sum-arrow: #35d8a8;
-  --sum-sv: #4fe3b8;
-  --bar-bg: #262b33;
+  /* actions */
   --divider: rgba(255, 255, 255, 0.09);
   --ghost-bg: transparent;
   --ghost-line: rgba(255, 255, 255, 0.14);
@@ -195,14 +187,6 @@
   --chk-off-line: rgba(13, 64, 52, 0.25);
   --lbl-small: #7e9a93;
 
-  --sum-bg: linear-gradient(135deg, #eff8f4, #f6fbf9);
-  --sum-line: rgba(13, 64, 52, 0.09);
-  --sum-k: #55776e;
-  --sum-st: #3f6258;
-  --sum-ink: #527269;
-  --sum-arrow: #12a879;
-  --sum-sv: #0b7a5d;
-  --bar-bg: #d9eae4;
   --divider: rgba(13, 64, 52, 0.1);
   --ghost-bg: #ffffff;
   --ghost-line: rgba(13, 64, 52, 0.16);
@@ -289,10 +273,7 @@
 :root[data-theme="light"] .drop .dtext b,
 :root[data-theme="light"] .drop .how b,
 :root[data-theme="light"] .sc,
-:root[data-theme="light"] .sumrow b,
-:root[data-theme="light"] .sumrow .sv,
 :root[data-theme="light"] .lbl,
-:root[data-theme="light"] .sumtop .k,
 :root[data-theme="light"] .stat .k,
 :root[data-theme="light"] .qhead .chip,
 :root[data-theme="light"] .status {
@@ -909,83 +890,6 @@ input[type="range"]#qualityRange {
   min-height: 2px;
 }
 
-.sum {
-  background: var(--sum-bg);
-  border: 1px solid var(--sum-line);
-  border-radius: 13px;
-  padding: 11px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 2px;
-}
-
-.sumtop {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.sumtop .k {
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--sum-k);
-}
-
-.sumtop .st {
-  font-size: 10.5px;
-  color: var(--sum-st);
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.bar {
-  height: 5px;
-  border-radius: 99px;
-  background: var(--bar-bg);
-  overflow: hidden;
-}
-
-.bar i {
-  display: block;
-  height: 100%;
-  width: 0%;
-  border-radius: 99px;
-  background: linear-gradient(90deg, var(--fill-a), var(--fill-b));
-  transition: width 0.25s ease;
-}
-
-.sumrow {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
-  font-size: 11px;
-  color: var(--sum-ink);
-  min-width: 0;
-}
-
-.sumrow b {
-  color: var(--strong);
-  font-weight: 700;
-}
-
-.sumrow em {
-  font-style: normal;
-  color: var(--sum-arrow);
-  font-weight: 800;
-  margin: 0 2px;
-}
-
-.sumrow .sv {
-  color: var(--sum-sv);
-  font-weight: 700;
-  white-space: nowrap;
-}
-
 .acts {
   display: flex;
   flex-direction: column;
@@ -1329,6 +1233,26 @@ input[type="range"]#qualityRange {
   display: block;
 }
 
+/* Stat tiles live in the sidebar now, so they run compact: smaller values
+   and no trend icon (the Saved tile's tint carries the highlight). */
+.side .stats {
+  gap: 8px;
+}
+
+.side .stat {
+  padding: 8px 10px 9px;
+  border-radius: 12px;
+}
+
+.side .stat .v {
+  font-size: 14px;
+  letter-spacing: -0.02em;
+}
+
+.side .stat .ic {
+  display: none;
+}
+
 /* ---------- queue ---------- */
 
 .queue {
@@ -1577,7 +1501,6 @@ input[type="range"]#qualityRange {
 
 .main.focus-preview .drop,
 .main.focus-preview .paste,
-.main.focus-preview .stats,
 .main.focus-preview .queue,
 .main.focus-preview .foot {
   display: none;
@@ -1806,12 +1729,6 @@ input[type="range"]#qualityRange {
 
   .qline {
     margin-top: 4px;
-  }
-
-  .sum {
-    padding: 7px 11px;
-    gap: 5px;
-    margin-top: 0;
   }
 
   .acts {

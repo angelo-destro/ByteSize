@@ -160,17 +160,25 @@
             <div class="hint ohint">Blank = a bytesize-output folder next to each original</div>
           </div>
 
-          <div class="sum" aria-label="Batch summary">
-            <div class="sumtop">
-              <span class="k">This batch</span>
-              <span class="st" id="sumState">Nothing queued yet</span>
+          <div id="statsBar" class="stats" aria-label="Batch size stats">
+            <div class="stat">
+              <div>
+                <div class="k">Before</div>
+                <div class="v" id="statOriginal">0 B</div>
+              </div>
             </div>
-            <div class="bar" id="sumBarWrap" role="progressbar" aria-label="Batch progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-              <i id="sumBar"></i>
+            <div class="stat">
+              <div>
+                <div class="k">After</div>
+                <div class="v" id="statResized">—</div>
+              </div>
             </div>
-            <div class="sumrow">
-              <span><b id="sumBefore">0 B</b> <em>→</em> <b id="sumAfter">—</b></span>
-              <span class="sv" id="sumSaved"></span>
+            <div class="stat hi" id="savedTile">
+              <div>
+                <div class="k" id="statSavedLabel">Saved</div>
+                <div class="v" id="statSaved">—</div>
+              </div>
+              <span class="ic" aria-hidden="true"><svg><use href="#sym-trend" /></svg></span>
             </div>
           </div>
 
@@ -211,28 +219,6 @@
               ></textarea>
             </div>
             <button id="addPathsBtn" type="button">Add pasted paths</button>
-          </div>
-
-          <div id="statsBar" class="stats" aria-label="Batch size stats">
-            <div class="stat">
-              <div>
-                <div class="k">Before</div>
-                <div class="v" id="statOriginal">0 B</div>
-              </div>
-            </div>
-            <div class="stat">
-              <div>
-                <div class="k">After</div>
-                <div class="v" id="statResized">—</div>
-              </div>
-            </div>
-            <div class="stat hi" id="savedTile">
-              <div>
-                <div class="k" id="statSavedLabel">Saved</div>
-                <div class="v" id="statSaved">—</div>
-              </div>
-              <span class="ic" aria-hidden="true"><svg><use href="#sym-trend" /></svg></span>
-            </div>
           </div>
 
           <section id="previewPane" class="panel previewpane" aria-labelledby="previewHeading">
