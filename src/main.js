@@ -46,7 +46,6 @@ const els = {
   previewTitle: $("previewTitle"),
   previewEmpty: $("previewEmpty"),
   previewExpand: $("previewExpand"),
-  previewCollapse: $("previewCollapse"),
   queueCollapse: $("queueCollapse"),
   queuePanel: $("queuePanel"),
   panelSplitter: $("panelSplitter"),
@@ -634,12 +633,12 @@ function setupDragDrop() {
 /* ---------- panel split (preview / queue) ---------- */
 
 const LAYOUT_KEY = "bytesize.layout";
-let layout = { queueH: null, previewCollapsed: false, queueCollapsed: false };
+let layout = { queueW: null, queueCollapsed: false };
 
-function clampQueueHeight(h) {
-  const mainH = els.mainCol ? els.mainCol.clientHeight : 0;
-  const max = Math.max(96, mainH - 220);
-  return Math.round(Math.min(max, Math.max(72, h)));
+function clampQueueWidth(w) {
+  const mainW = els.mainCol ? els.mainCol.clientWidth : 0;
+  const max = Math.max(180, mainW - 260);
+  return Math.round(Math.min(max, Math.max(180, w)));
 }
 
 function saveLayout() {
@@ -649,59 +648,52 @@ function saveLayout() {
 }
 
 function applyLayout() {
-  if (!els.mainCol || !els.queuePanel || !els.previewPane || !els.panelSplitter) return;
+  if (!els.mainCol || !els.queuePanel || !els.panelSplitter) return;
 
-  if (layout.queueH == null) els.mainCol.style.removeProperty("--queue-h");
-  else els.mainCol.style.setProperty("--queue-h", layout.queueH + "px");
+  if (layout.queueW == null) els.mainCol.style.removeProperty("--queue-w");
+  else els.mainCol.style.setProperty("--queue-w", layout.queueW + "px");
 
-  els.previewPane.classList.toggle("collapsed", layout.previewCollapsed);
-  els.queuePanel.classList.toggle("collapsed", layout.queueCollapsed);
-  els.panelSplitter.classList.toggle("split-hidden", layout.previewCollapsed || layout.queueCollapsed);
+  els.queuePanel.classList.toggle("rail", layout.queueCollapsed);
+  els.panelSplitter.classList.toggle("split-hidden", layout.queueCollapsed);
 
-  els.previewCollapse.textContent = layout.previewCollapsed ? "Show" : "Collapse";
-  els.previewCollapse.setAttribute("aria-expanded", String(!layout.previewCollapsed));
-  els.previewCollapse.title = layout.previewCollapsed ? "Show preview panel" : "Collapse preview panel";
-
-  els.queueCollapse.textContent = layout.queueCollapsed ? "Show" : "Collapse";
+  els.queueCollapse.textContent = layout.queueCollapsed ? "»" : "Collapse";
   els.queueCollapse.setAttribute("aria-expanded", String(!layout.queueCollapsed));
-  els.queueCollapse.title = layout.queueCollapsed ? "Show queue panel" : "Collapse queue panel";
+  els.queueCollapse.setAttribute("aria-label", layout.queueCollapsed ? "Expand queue panel" : "Collapse queue panel to thumbnails");
+  els.queueCollapse.title = layout.queueCollapsed ? "Expand queue panel" : "Collapse queue to thumbnails";
 
-  const h = layout.queueH != null ? layout.queueH : Math.round(els.queuePanel.getBoundingClientRect().height);
-  els.panelSplitter.setAttribute("aria-valuenow", String(h));
-  els.panelSplitter.setAttribute("aria-valuemax", String(clampQueueHeight(100000)));
-  els.panelSplitter.setAttribute("aria-valuetext", "Queue panel " + h + " pixels tall");
+  const w = layout.queueW != null && !layout.queueCollapsed
+    ? layout.queueW
+    : Math.round(els.queuePanel.getBoundingClientRect().width);
+  els.panelSplitter.setAttribute("aria-valuenow", String(w));
+  els.panelSplitter.setAttribute("aria-valuemax", String(clampQueueWidth(100000)));
+  els.panelSplitter.setAttribute("aria-valuetext", "Queue panel " + w + " pixels wide");
+  requestAnimationFrame(() => refreshPreview());
 }
 
 function setupPanelLayout() {
   try {
     const saved = JSON.parse(localStorage.getItem(LAYOUT_KEY) || "null");
     if (saved && typeof saved === "object") {
-      layout.previewCollapsed = !!saved.previewCollapsed;
       layout.queueCollapsed = !!saved.queueCollapsed;
-      if (typeof saved.queueH === "number" && saved.queueH > 0) layout.queueH = clampQueueHeight(saved.queueH);
+      if (typeof saved.queueW === "number" && saved.queueW > 0) layout.queueW = clampQueueWidth(saved.queueW);
     }
   } catch (err) {}
 
   applyLayout();
 
-  els.previewCollapse.addEventListener("click", () => {
-    layout.previewCollapsed = !layout.previewCollapsed;
-    applyLayout();
-    saveLayout();
-    requestAnimationFrame(() => refreshPreview());
-  });
   els.queueCollapse.addEventListener("click", () => {
     layout.queueCollapsed = !layout.queueCollapsed;
     applyLayout();
     saveLayout();
+    requestAnimationFrame(() => refreshPreview());
   });
 
   const splitter = els.panelSplitter;
-  let dragStartY = 0;
-  let dragStartH = 0;
+  let dragStartX = 0;
+  let dragStartW = 0;
 
   const onMove = (e) => {
-    layout.queueH = clampQueueHeight(dragStartH + (dragStartY - e.clientY));
+    layout.queueW = clampQueueWidth(dragStartW + (e.clientX - dragStartX));
     applyLayout();
   };
   const onUp = () => {
@@ -715,8 +707,8 @@ function setupPanelLayout() {
   splitter.addEventListener("pointerdown", (e) => {
     if (e.button !== undefined && e.button !== 0) return;
     e.preventDefault();
-    dragStartY = e.clientY;
-    dragStartH = els.queuePanel.getBoundingClientRect().height;
+    dragStartX = e.clientX;
+    dragStartW = els.queuePanel.getBoundingClientRect().width;
     try {
       splitter.setPointerCapture(e.pointerId);
     } catch (err) {}
@@ -725,28 +717,28 @@ function setupPanelLayout() {
     splitter.addEventListener("pointercancel", onUp);
   });
   splitter.addEventListener("dblclick", () => {
-    layout.queueH = null;
+    layout.queueW = null;
     applyLayout();
     saveLayout();
   });
   splitter.addEventListener("keydown", (e) => {
-    const current = layout.queueH != null ? layout.queueH : els.queuePanel.getBoundingClientRect().height;
+    const current = layout.queueW != null ? layout.queueW : els.queuePanel.getBoundingClientRect().width;
     const step = e.shiftKey ? 1 : 10;
     let next = null;
-    if (e.key === "ArrowUp") next = current + step;
-    else if (e.key === "ArrowDown") next = current - step;
+    if (e.key === "ArrowRight") next = current + step;
+    else if (e.key === "ArrowLeft") next = current - step;
     else if (e.key === "PageUp") next = current + 40;
     else if (e.key === "PageDown") next = current - 40;
-    else if (e.key === "Home") next = 72;
+    else if (e.key === "Home") next = 180;
     else if (e.key === "End") next = 100000;
     if (next == null) return;
     e.preventDefault();
-    layout.queueH = clampQueueHeight(next);
+    layout.queueW = clampQueueWidth(next);
     applyLayout();
     saveLayout();
   });
   window.addEventListener("resize", () => {
-    if (layout.queueH != null) layout.queueH = clampQueueHeight(layout.queueH);
+    if (layout.queueW != null) layout.queueW = clampQueueWidth(layout.queueW);
     applyLayout();
   });
 }
