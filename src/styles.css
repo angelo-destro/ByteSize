@@ -1419,6 +1419,8 @@ input[type="range"]#qualityRange {
   border-radius: 10px;
   display: grid;
   place-items: center;
+  position: relative;
+  overflow: hidden;
   font-size: 9.5px;
   font-weight: 800;
   letter-spacing: 0.06em;
@@ -1452,6 +1454,8 @@ input[type="range"]#qualityRange {
 }
 
 .th img.thumbimg {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: contain;
