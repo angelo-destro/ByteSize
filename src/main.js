@@ -1162,16 +1162,16 @@ async function runUpdateCheck() {
   try {
     const info = await invoke("check_update");
     if (!updateOpen) return;
-    if (!info) {
-      els.updateLatest.textContent = els.updateCurrent.textContent;
+    els.updateLatest.textContent = "v" + (info?.latest_version || els.updateCurrent.textContent.replace(/^v/, ""));
+    els.updateDate.textContent = info?.date || "—";
+    if (info?.notes) {
+      els.updateNotes.textContent = info.notes;
+      els.updateNotesRow.hidden = false;
+    }
+    const isNewer = !!info && info.latest_version !== info.current_version;
+    if (!isNewer) {
       setUpdateStatus("You're on the latest version — no updates available.", "ok");
     } else {
-      els.updateLatest.textContent = "v" + (info.latest_version || "");
-      els.updateDate.textContent = info.date || "—";
-      if (info.notes) {
-        els.updateNotes.textContent = info.notes;
-        els.updateNotesRow.hidden = false;
-      }
       setUpdateStatus(
         state.resizing
           ? "Update ready — finish the current batch first, then reopen this dialog to install."

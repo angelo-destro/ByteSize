@@ -20,6 +20,7 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 rayon = "1"
 tauri-plugin-dialog = "2"
 tauri-plugin-updater = "2"
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls-no-provider"] }
 
 # Read the optimization guideline for more details: https://tauri.app/release/size/#cargo-configuration
 [profile.release]
