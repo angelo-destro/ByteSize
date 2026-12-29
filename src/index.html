@@ -156,14 +156,6 @@
             <span>Don’t enlarge images smaller than the target</span>
           </label>
 
-          <div class="fld">
-            <label class="lbl" for="outputDir">Output folder</label>
-            <div class="inp">
-              <input id="outputDir" type="text" placeholder="Leave blank for per-folder output" autocomplete="off" spellcheck="false" />
-            </div>
-            <div class="hint ohint">Blank = a bytesize-output folder next to each original</div>
-          </div>
-
           <div id="statsBar" class="stats" aria-label="Batch size stats">
             <div class="stat">
               <div>
@@ -192,6 +184,13 @@
             <div class="btns">
               <button id="resizeBtn" type="button" class="btn p" disabled>Resize all</button>
               <button id="clearBtn" type="button" class="btn g" disabled>Clear list</button>
+            </div>
+            <div class="fld">
+              <label class="lbl" for="outputDir">Output folder</label>
+              <div class="inp">
+                <input id="outputDir" type="text" placeholder="Leave blank for per-folder output" autocomplete="off" spellcheck="false" />
+              </div>
+              <div class="hint ohint">Blank = a bytesize-output folder next to each original</div>
             </div>
             <p id="statusText" class="status" aria-live="polite"></p>
           </div>
