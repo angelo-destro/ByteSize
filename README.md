@@ -1,57 +1,86 @@
-# ByteSize
+<p align="center">
+  <img src="branding/evergreen-line-icon.svg" alt="ByteSize icon" width="96" height="96" />
+</p>
 
-Desktop batch image resizer — resize to 600px wide, 600px tall, or any size you pick, with copies written to an output folder.
+<h1 align="center">ByteSize</h1>
 
-## Run it (Windows, PowerShell)
+<p align="center">
+  <strong>A desktop batch image resizer for Windows.</strong><br />
+  Queue multiple images, choose the size you want, and export resized copies in one pass.
+</p>
 
-Prerequisites: Rust (`rustup`), Microsoft C++ Build Tools, and WebView2 (preinstalled on most Windows 10/11 machines).
+<p align="center">
+  <img src="https://img.shields.io/badge/Tauri-2-24C8DB?style=flat-square&logo=tauri&logoColor=white" alt="Tauri 2" />
+  <img src="https://img.shields.io/badge/Rust-backend-000000?style=flat-square&logo=rust&logoColor=white" alt="Rust backend" />
+  <img src="https://img.shields.io/badge/Windows-desktop-0078D4?style=flat-square&logo=windows&logoColor=white" alt="Windows desktop" />
+  <img src="https://img.shields.io/badge/version-0.1.0-12A879?style=flat-square" alt="Version 0.1.0" />
+</p>
 
-```powershell
-npm.cmd install
-npm.cmd run tauri dev
-```
+| Pine Darkroom (default) | Pine Daylight |
+| :---: | :---: |
+| ![ByteSize in the Pine Darkroom dark theme](docs/screenshots/pine-darkroom.png) | ![ByteSize in the Pine Daylight light theme](docs/screenshots/pine-daylight.png) |
 
-Build installers / a portable exe:
+## Overview
 
-```powershell
-npm.cmd run tauri build
-```
+ByteSize is a desktop batch image resizer built with Tauri 2 and Rust. Add multiple images or whole folders, set one target size for the batch, and export resized copies with before-and-after dimensions and size savings shown for every file.
 
-> Note: on this machine `npm.ps1` is blocked by the PowerShell execution policy, so use `npm.cmd`.
+The workspace is split into two focused panes: resize controls on the left and a live queue on the right. **Pine Darkroom** is the default dark theme, and **Pine Daylight** applies the same layout in a light palette. Everything runs locally on your machine.
 
-## How it works
+## Features
 
-- **Tauri 2 + Rust backend + vanilla HTML/CSS/JS frontend.** No Electron, no bundled Chromium — the installer stays in the single-digit MB range and idle memory stays low.
-- **Batch by design:** drop files or a whole folder; one target size applies to the entire queue. Rust probes each file's dimensions first, then processes through a bounded worker pool (1 worker for very large images, up to 4 for ordinary ones) so peak memory stays roughly constant regardless of batch size.
-- **Output:** copies default to a `bytesize-output` folder next to each source file with a size suffix, e.g. `photo-600w.jpg`. Writes are atomic (temp file, then rename); source files are left as they are.
-- **Safety limits:** single images over 60 megapixels are rejected in v1 to guard memory.
+- **Queue multiple images** — drop files or folders onto the window, or paste a list of paths. Folders are scanned recursively for images, and duplicates are skipped.
+- **Resize to your target** — choose width or height and enter any target from 1 to 10,000 px. Aspect ratio is always preserved.
+- **Prevent upscaling** — keep images that are already smaller than the target at their original dimensions (on by default).
+- **Format and quality control** — keep each file's original format or export the batch as JPEG, PNG, or WebP. The quality slider (10–100) applies to JPEG output.
+- **Flexible output** — write copies to a `bytesize-output` folder next to each source, or send the whole batch to a custom folder.
+- **Clear results** — every row shows source dimensions, output dimensions, output path, status, and output size. Batch tiles summarize size before, after, and saved.
+- **Two built-in themes** — switch between Pine Darkroom and Pine Daylight from the custom title bar.
 
-## Status / roadmap
+## Output
 
-- [x] Batch resize (width/height, JPEG/PNG/WebP/GIF/BMP), format + quality, no-upscale guard
-- [ ] Native folder/file picker dialog
-- [ ] Thumbnails in the queue (generated in Rust, cached on disk)
+By default, resized copies are written to a `bytesize-output` folder beside each source image. Set an output folder in the sidebar to send the whole batch to one location instead.
+
+Output names use the original stem, the target size, and a direction suffix (`w` for width, `h` for height):
+
+| Target | Input | Output |
+| --- | --- | --- |
+| Width 1200 px, original format | `photo.jpg` | `photo-1200w.jpg` |
+| Height 800 px, original format | `banner.webp` | `banner-800h.webp` |
+
+If two outputs in the same batch would share a name, the later one receives a numeric suffix such as `photo-1200w (2).jpg`. Existing files at the output path are replaced.
+
+## Under the hood
+
+- **Tauri 2 + Rust + vanilla web UI** — a small native shell with a Rust image pipeline (using `image` and Rayon) and a dependency-free HTML/CSS/JS frontend.
+- **Inspect, then resize** — dimensions and file sizes are read first so the queue can preview results before processing starts.
+- **Bounded parallelism** — work runs on a small worker pool sized to the batch: one worker if any image exceeds 12 MP, up to two above 4 MP, and up to four otherwise.
+- **Safe writes** — resized images are encoded in memory, written to a temporary file, and renamed into place.
+- **Safety limit** — images over 60 megapixels are rejected in v1 to keep memory use in check.
+- **Format support** — reads JPEG, PNG, WebP, GIF, and BMP; exports JPEG, PNG, WebP, or the original format.
+
+## Status
+
+ByteSize is at **v0.1.0**. The resizing workflow and desktop interface are in place; packaging and release tooling are next.
+
+- [x] Batch resize by width or height with aspect ratio preserved
+- [x] JPEG, PNG, WebP, GIF, and BMP input; JPEG, PNG, and WebP export
+- [x] JPEG quality control, no-upscale guard, and custom output folder
+- [x] Drag-and-drop, pasted paths, recursive folder expansion, and duplicate filtering
+- [x] Pine Darkroom and Pine Daylight themes with a custom title bar
+- [x] Evergreen Line app icon across platform icon sets
+- [ ] Native file and folder picker
+- [ ] Queue thumbnails
 - [ ] EXIF orientation auto-rotate for phone photos
-- [ ] Progress events + cancel mid-batch, retry-failed-only
-- [ ] SIMD resize via `fast_image_resize` (replacing the `image` crate resize)
-- [x] Pine Darkroom (default) and Pine Daylight themes with a custom title bar
-- [x] Branded app icon (Evergreen Line mark) for Windows, macOS, Linux, iOS, Android, Store and title bar
-- [ ] Code signing, GitHub release builds
+- [ ] Progress events, mid-batch cancel, and retry-failed-only
+- [ ] SIMD resizing via `fast_image_resize`
+- [ ] Windows `.exe` packaging, GitHub Releases, and code signing
 
 ## Branding
 
-The ByteSize icon is the **Evergreen Line** mark: an emerald-to-teal picture square with a scalloped bite taken out of the top-right corner and two falling crumbs, holding a white line-art sun ring and mountain ridge.
+The ByteSize mark is **Evergreen Line**: an emerald-to-teal picture tile with a bitten corner and two falling crumbs, framing a white line-art sun and mountain ridge.
 
-- Master SVG (1024-ready): `branding/evergreen-line-icon.svg`
-- In-app header logo and favicon: `src/assets/logo.svg`
-- Regenerate every platform icon (ICO, ICNS, PNGs, Windows Store logos, iOS, Android) from the master:
-
-```powershell
-.\node_modules\.bin\tauri.cmd icon branding\evergreen-line-icon.svg -o src-tauri\icons
-```
-
-The generated `src-tauri/icons/icon.ico` is embedded into the executable, so it is the taskbar, window and desktop shortcut icon after a rebuild; the PNG/ICNS/Store/mobile sets cover bundling on other platforms.
-
-## Recommended IDE setup
-
-- [VS Code](https://code.visualstudio.com/) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)
+| Asset | Location |
+| --- | --- |
+| Master vector | `branding/evergreen-line-icon.svg` |
+| In-app logo and favicon | `src/assets/logo.svg` |
+| Platform icon set | `src-tauri/icons/` |
