@@ -663,8 +663,8 @@ button:focus-visible {
 }
 
 .dimlock svg {
-  width: 13px;
-  height: 13px;
+  width: 14px;
+  height: 14px;
   display: block;
   grid-area: 1 / 1;
 }
