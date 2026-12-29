@@ -40,14 +40,10 @@ body {
 .brand p { margin: 3px 0 0; color: var(--muted); }
 
 .logo {
-  width: 52px; height: 52px;
-  display: grid; place-items: center;
-  border-radius: 14px;
-  background: linear-gradient(135deg, var(--accent), #7c6cff);
-  color: #fff;
-  font-size: 1.45rem;
-  font-weight: 800;
-  box-shadow: 0 10px 22px rgba(37, 99, 235, .3);
+  width: 54px; height: 54px;
+  display: block;
+  flex: none;
+  filter: drop-shadow(0 8px 14px rgba(37, 99, 235, .24));
 }
 
 .privacy-chip {

@@ -34,7 +34,22 @@ npm.cmd run tauri build
 - [ ] EXIF orientation auto-rotate for phone photos
 - [ ] Progress events + cancel mid-batch, retry-failed-only
 - [ ] SIMD resize via `fast_image_resize` (replacing the `image` crate resize)
-- [ ] Branded icon, code signing, GitHub release builds
+- [x] Branded app icon (Bite-Size mark) for Windows, macOS, Linux, iOS, Android, Store and in-app header
+- [ ] Code signing, GitHub release builds
+
+## Branding
+
+The ByteSize icon is the **Bite-Size** mark: a gradient picture square with a scalloped bite taken out of the top-right corner and two falling crumbs.
+
+- Master SVG (1024-ready): `branding/bitesize-icon.svg`
+- In-app header logo and favicon: `src/assets/bitesize.svg`
+- Regenerate every platform icon (ICO, ICNS, PNGs, Windows Store logos, iOS, Android) from the master:
+
+```powershell
+.\node_modules\.bin\tauri.cmd icon branding\bitesize-icon.svg -o src-tauri\icons
+```
+
+The generated `src-tauri/icons/icon.ico` is embedded into the executable, so it is the taskbar, window and desktop shortcut icon after a rebuild; the PNG/ICNS/Store/mobile sets cover bundling on other platforms.
 
 ## Recommended IDE setup
 
