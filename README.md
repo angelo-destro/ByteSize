@@ -1,6 +1,6 @@
 # ByteSize
 
-Batch-resize images on your desktop — to 600px wide or any size you pick. 100% local, no uploads, originals never modified.
+Desktop batch image resizer — resize to 600px wide, 600px tall, or any size you pick, with copies written to an output folder.
 
 ## Run it (Windows, PowerShell)
 
@@ -23,7 +23,7 @@ npm.cmd run tauri build
 
 - **Tauri 2 + Rust backend + vanilla HTML/CSS/JS frontend.** No Electron, no bundled Chromium — the installer stays in the single-digit MB range and idle memory stays low.
 - **Batch by design:** drop files or a whole folder; one target size applies to the entire queue. Rust probes each file's dimensions first, then processes through a bounded worker pool (1 worker for very large images, up to 4 for ordinary ones) so peak memory stays roughly constant regardless of batch size.
-- **Originals are safe:** output defaults to a `bytesize-output` folder next to each source file with a size suffix, e.g. `photo-600w.jpg`. Writes are atomic (temp file, then rename).
+- **Output:** copies default to a `bytesize-output` folder next to each source file with a size suffix, e.g. `photo-600w.jpg`. Writes are atomic (temp file, then rename); source files are left as they are.
 - **Safety limits:** single images over 60 megapixels are rejected in v1 to guard memory.
 
 ## Status / roadmap
@@ -34,7 +34,8 @@ npm.cmd run tauri build
 - [ ] EXIF orientation auto-rotate for phone photos
 - [ ] Progress events + cancel mid-batch, retry-failed-only
 - [ ] SIMD resize via `fast_image_resize` (replacing the `image` crate resize)
-- [x] Branded app icon (Evergreen Line mark) for Windows, macOS, Linux, iOS, Android, Store and in-app header
+- [x] Pine Darkroom (default) and Pine Daylight themes with a custom title bar
+- [x] Branded app icon (Evergreen Line mark) for Windows, macOS, Linux, iOS, Android, Store and title bar
 - [ ] Code signing, GitHub release builds
 
 ## Branding

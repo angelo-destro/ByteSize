@@ -12,9 +12,11 @@
       {
         "title": "ByteSize",
         "width": 1040,
-        "height": 760,
+        "height": 780,
         "minWidth": 760,
-        "minHeight": 560
+        "minHeight": 560,
+        "decorations": false,
+        "backgroundColor": "#0b1310"
       }
     ],
     "security": {
