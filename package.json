@@ -1,0 +1,15 @@
+{
+  "name": "bytesize",
+  "private": true,
+  "version": "0.1.0",
+  "description": "ByteSize — batch image resizer for your desktop",
+  "type": "module",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

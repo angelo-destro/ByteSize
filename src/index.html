@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="stylesheet" href="styles.css" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ByteSize</title>
+    <script type="module" src="/main.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">B</span>
+        <div>
+          <h1>ByteSize</h1>
+          <p>Batch-resize images in seconds. 100% local.</p>
+        </div>
+      </div>
+      <span class="privacy-chip">Originals never touched</span>
+    </header>
+
+    <main class="layout">
+      <section class="card controls" aria-labelledby="settingsHeading">
+        <h2 id="settingsHeading">Resize settings</h2>
+
+        <div class="row">
+          <span class="field-label" id="dimensionLabel">Resize by</span>
+          <div class="segmented" role="radiogroup" aria-labelledby="dimensionLabel">
+            <label>
+              <input type="radio" name="dimension" value="width" checked />
+              <span>Width</span>
+            </label>
+            <label>
+              <input type="radio" name="dimension" value="height" />
+              <span>Height</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="row">
+          <label class="grow">
+            Target size
+            <span class="input-wrap">
+              <input id="targetSize" type="number" min="1" max="10000" step="1" value="600" inputmode="numeric" />
+              <span class="suffix">px</span>
+            </span>
+          </label>
+          <label>
+            Output format
+            <select id="outputFormat">
+              <option value="original" selected>Original format</option>
+              <option value="jpeg">JPEG</option>
+              <option value="png">PNG</option>
+              <option value="webp">WebP</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="row">
+          <label class="grow">
+            <span class="slider-label">Quality <strong id="qualityValue">85%</strong> <small>(JPEG)</small></span>
+            <input id="qualityRange" type="range" min="10" max="100" step="1" value="85" />
+          </label>
+        </div>
+
+        <label class="checkbox-row">
+          <input id="dontUpscale" type="checkbox" checked />
+          Don’t enlarge images that are already smaller than the target
+        </label>
+
+        <label class="wide-label">
+          Output folder <small>(blank = a “bytesize-output” folder next to each original)</small>
+          <input id="outputDir" type="text" placeholder="Leave blank for per-folder output" />
+        </label>
+
+        <div class="button-row">
+          <button id="resizeBtn" type="button" class="btn primary" disabled>Resize all</button>
+          <button id="clearBtn" type="button" class="btn ghost" disabled>Clear list</button>
+        </div>
+        <p id="statusText" class="status" aria-live="polite"></p>
+      </section>
+
+      <section class="card" aria-labelledby="addHeading">
+        <h2 id="addHeading">Add images</h2>
+        <div id="dropzone" class="dropzone" tabindex="0" aria-label="Drop image files or a folder here">
+          <div class="drop-icon" aria-hidden="true">⇓</div>
+          <p><strong>Drop files or a folder here</strong></p>
+          <p class="muted">Drop 10 files, 100 files, or a whole folder — one target size applies to all of them. Processing runs in small parallel batches so memory stays flat.</p>
+        </div>
+
+        <label class="wide-label" style="margin-top: 16px">
+          Or paste file paths, one per line
+          <textarea id="pathsInput" rows="3" placeholder="C:\Photos\IMG_0001.jpg"></textarea>
+        </label>
+        <button id="addPathsBtn" type="button" class="btn ghost">Add pasted paths</button>
+      </section>
+
+      <section class="card queue-card" aria-labelledby="queueHeading">
+        <div class="card-head">
+          <h2 id="queueHeading">Queue</h2>
+          <span id="queueCount" class="chip">0 images</span>
+        </div>
+        <div id="statsBar" class="stats" hidden>
+          <span><strong id="statOriginal">0 MB</strong> before</span>
+          <span>→</span>
+          <span><strong id="statResized">0 MB</strong> after</span>
+          <span class="saved" id="statSaved"></span>
+        </div>
+        <ul id="itemList" class="item-list"></ul>
+        <div id="emptyState" class="empty-state">
+          <p>Nothing queued. Drag in a 4K image and it will be sized to 600px wide.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p>Aspect ratio is always preserved. Originals are never modified — resized copies are written to the output folder with a size suffix (for example <code>photo-600w.jpg</code>).</p>
+    </footer>
+  </body>
+</html>

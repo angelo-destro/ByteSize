@@ -1,0 +1,27 @@
+[package]
+name = "bytesize"
+version = "0.1.0"
+description = "ByteSize — batch image resizer for your desktop"
+edition = "2024"
+
+[lib]
+name = "bytesize_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp"] }
+rayon = "1"
+
+# Read the optimization guideline for more details: https://tauri.app/release/size/#cargo-configuration
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true
