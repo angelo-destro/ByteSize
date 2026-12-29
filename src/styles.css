@@ -909,13 +909,6 @@ input[type="range"]#qualityRange {
   outline-offset: 2px;
 }
 
-.hint {
-  font-size: 10px;
-  color: var(--dim);
-  margin-top: 4px;
-  line-height: 1.35;
-}
-
 .side .sp {
   flex: 1 1 2px;
   min-height: 2px;
@@ -1703,10 +1696,6 @@ input[type="range"]#qualityRange {
   .side {
     gap: 4px;
     padding: 9px 14px 9px;
-  }
-
-  .ohint {
-    display: none;
   }
 
   .seg {
