@@ -1485,15 +1485,6 @@ input[type="range"]#qualityRange {
   font-size: 12.5px;
 }
 
-.main.focus-preview .queue,
-.main.focus-preview .splitter {
-  display: none;
-}
-
-.main.focus-preview .previewpane {
-  flex: 1 1 0;
-}
-
 .pcanvas {
   flex: none;
   position: relative;

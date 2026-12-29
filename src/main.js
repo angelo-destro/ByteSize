@@ -45,7 +45,6 @@ const els = {
   previewCaption: $("previewCaption"),
   previewTitle: $("previewTitle"),
   previewEmpty: $("previewEmpty"),
-  previewExpand: $("previewExpand"),
   queueCollapse: $("queueCollapse"),
   queuePanel: $("queuePanel"),
   panelSplitter: $("panelSplitter"),
@@ -385,16 +384,6 @@ function refreshPreview() {
 function syncPreview() {
   ensurePreviewSelection();
   refreshPreview();
-}
-
-function togglePreviewFocus(force) {
-  if (!els.mainCol || !els.previewExpand) return;
-  const on = typeof force === "boolean" ? force : !els.mainCol.classList.contains("focus-preview");
-  els.mainCol.classList.toggle("focus-preview", on);
-  els.previewExpand.textContent = on ? "Collapse" : "Expand";
-  els.previewExpand.setAttribute("aria-expanded", String(on));
-  els.previewExpand.title = on ? "Return to the queue" : "Expand preview to fill the window area";
-  requestAnimationFrame(() => refreshPreview());
 }
 
 function queueThumbs() {
@@ -770,16 +759,12 @@ function init() {
     radio.addEventListener("change", () => { syncModeHint(); renderList(); });
   });
   syncModeHint();
-  els.previewExpand.addEventListener("click", () => togglePreviewFocus());
   // Refit once the thumbnail loads so its natural size can cap the display.
   els.previewImg.addEventListener("load", () => {
     if (!previewItem) return;
     fitPreviewCanvas(previewDims(previewItem) || [previewItem.width || 3, previewItem.height || 2], true);
   });
   setupPanelLayout();
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && els.mainCol.classList.contains("focus-preview")) togglePreviewFocus(false);
-  });
   els.qualityRange.addEventListener("input", syncQuality);
 
   window.addEventListener("resize", () => {
