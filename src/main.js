@@ -55,6 +55,7 @@ const DEFAULT_SETTINGS = {
 
 const PRESETS_KEY = "bytesize.designs.customPresets.v1";
 const LOCK_KEY = "bytesize.aspectLock";
+const THEME_KEY = "bytesize.theme";
 const MAX_CUSTOM_PRESETS = 24;
 
 /* --------------------------------------------------------------- helpers --- */
@@ -135,6 +136,7 @@ const els = {
   deletePreset: $("deletePreset"),
   aspectLock: $("aspectLock"),
   lockIconUse: $("lockIconUse"),
+  themeBtn: $("themeBtn"),
   targetWidth: $("targetWidth"),
   targetHeight: $("targetHeight"),
   noUpscale: $("noUpscale"),
@@ -1055,6 +1057,43 @@ async function resizeAll() {
   toast(message, fail ? "err" : "ok");
 }
 
+/* --------------------------------------------------------------- theme --- */
+
+function currentTheme() {
+  return document.documentElement.dataset.theme === "light" ? "light" : "dark";
+}
+
+function applyTheme(theme) {
+  const t = theme === "light" ? "light" : "dark";
+  document.documentElement.dataset.theme = t;
+  const light = t === "light";
+  if (els.themeBtn) {
+    const label = light ? "Switch to dark mode" : "Switch to light mode";
+    els.themeBtn.title = label;
+    els.themeBtn.setAttribute("aria-label", label);
+    els.themeBtn.dataset.tip = light ? "Dark mode" : "Light mode";
+  }
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", light ? "#eceff1" : "#0a0d10");
+}
+
+function toggleTheme() {
+  const next = currentTheme() === "light" ? "dark" : "light";
+  applyTheme(next);
+  try {
+    localStorage.setItem(THEME_KEY, next);
+  } catch (err) {}
+}
+
+function initTheme() {
+  let saved = "dark";
+  try {
+    const v = localStorage.getItem(THEME_KEY);
+    if (v === "light" || v === "dark") saved = v;
+  } catch (err) {}
+  applyTheme(saved);
+}
+
 /* -------------------------------------------------------------- zooming --- */
 
 function setZoom(zoom) {
@@ -1460,6 +1499,9 @@ function handleAppClick(e) {
     case "help":
       openHelp();
       return;
+    case "theme":
+      toggleTheme();
+      return;
     case "reset":
       resetSettings();
       renderAll();
@@ -1755,6 +1797,7 @@ function setupOverlays() {
 }
 
 function init() {
+  initTheme();
   setupWindowControls();
   syncAppVersion();
   setupNativeDragDrop();
