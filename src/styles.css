@@ -1,145 +1,146 @@
-/* ByteSize — Pine Darkroom (default) + Pine Daylight (light) themes */
+/* ByteSize — Slate Darkroom (default: neutral surfaces, mint accent) + Pine Daylight (light) themes */
 
 :root {
   color-scheme: dark;
 
-  --bg: #0b1310;
-  --glow-a: rgba(18, 168, 121, 0.16);
-  --glow-b: rgba(11, 123, 132, 0.14);
-  --panel: #111c19;
-  --line: rgba(255, 255, 255, 0.075);
-  --ink: #eaf4f0;
-  --strong: #f1f9f6;
-  --dim: #6d8781;
-  --dim2: #7d9892;
+  --bg: #0d0f12;
+  --glow-a: rgba(53, 216, 168, 0.07);
+  --glow-b: rgba(255, 255, 255, 0.035);
+  --panel: #15181d;
+  --line: rgba(255, 255, 255, 0.1);
+  --ink: #e8ebee;
+  --strong: #f7f8fa;
+  --dim: #a3adb8;
+  --dim2: #99a3ae;
   --mint: #35d8a8;
   --bright: #4fe3b8;
+  --on-accent: #04231a;
   --fill-a: #12a879;
   --fill-b: #3fe0b4;
-  --track: #1b2c27;
-  --thumb-bg: #eafff8;
+  --track: #262b33;
+  --thumb-bg: #f5f7f8;
   --thumb-ring: #12b48b;
   --thumb-halo: rgba(53, 216, 168, 0.14);
-  --focus: #5fe6bd;
-  --focus-ring: rgba(95, 230, 189, 0.18);
+  --focus: #4fe3b8;
+  --focus-ring: rgba(79, 227, 184, 0.2);
 
   /* title bar */
-  --tb-bg: #08100e;
-  --tb-line: rgba(255, 255, 255, 0.06);
-  --tb-ink: #f2faf7;
+  --tb-bg: #090b0d;
+  --tb-line: rgba(255, 255, 255, 0.09);
+  --tb-ink: #f2f4f6;
   --tbrand-weight: 600;
-  --tb-glyph: #7f9892;
-  --tb-hover: rgba(255, 255, 255, 0.08);
+  --tb-glyph: #9aa3ad;
+  --tb-hover: rgba(255, 255, 255, 0.09);
   --theme-bg: rgba(255, 255, 255, 0.06);
-  --theme-line: rgba(255, 255, 255, 0.14);
-  --theme-ink: #cfe3dc;
-  --theme-hover: rgba(255, 255, 255, 0.13);
+  --theme-line: rgba(255, 255, 255, 0.15);
+  --theme-ink: #cbd3db;
+  --theme-hover: rgba(255, 255, 255, 0.12);
 
   /* controls */
-  --ctl-bg: #0a1512;
-  --ctl-line: rgba(255, 255, 255, 0.09);
-  --ctl-ink: #eef8f4;
-  --ctl-chev: #7d9892;
-  --ctl-ph: #7b948e;
-  --seg-bg: #0a1512;
-  --seg-line: rgba(255, 255, 255, 0.06);
-  --seg-ink: #87a19b;
-  --seg-on: linear-gradient(135deg, #14ab7c, #0c8a82);
-  --seg-on-shadow: 0 4px 12px rgba(11, 150, 120, 0.3);
+  --ctl-bg: #101216;
+  --ctl-line: rgba(255, 255, 255, 0.13);
+  --ctl-ink: #eef1f4;
+  --ctl-chev: #99a3ae;
+  --ctl-ph: #8e99a5;
+  --seg-bg: #0c0e11;
+  --seg-line: rgba(255, 255, 255, 0.09);
+  --seg-ink: #9aa3ad;
+  --seg-on: linear-gradient(135deg, #2bd3a1, #119e7c);
+  --seg-on-shadow: 0 4px 12px rgba(17, 158, 124, 0.35);
   --checker-a: rgba(255, 255, 255, 0.1);
-  --checker-b: rgba(255, 255, 255, 0.02);
-  --scrim: rgba(3, 8, 6, 0.64);
-  --chk-ink: #b9cdc7;
-  --chk-off-bg: #0a1512;
-  --chk-off-line: rgba(255, 255, 255, 0.16);
-  --lbl-small: #5e7771;
+  --checker-b: rgba(255, 255, 255, 0.025);
+  --scrim: rgba(2, 4, 6, 0.64);
+  --chk-ink: #c3cad2;
+  --chk-off-bg: #101216;
+  --chk-off-line: rgba(255, 255, 255, 0.22);
+  --lbl-small: #8e99a5;
 
   /* batch summary + actions */
-  --sum-bg: #0c1614;
-  --sum-line: rgba(255, 255, 255, 0.06);
-  --sum-k: #7d9892;
-  --sum-st: #9db6b0;
-  --sum-ink: #88a29b;
+  --sum-bg: #101216;
+  --sum-line: rgba(255, 255, 255, 0.08);
+  --sum-k: #99a3ae;
+  --sum-st: #b6bfc9;
+  --sum-ink: #a3adb8;
   --sum-arrow: #35d8a8;
   --sum-sv: #4fe3b8;
-  --bar-bg: #1b2c27;
-  --divider: rgba(255, 255, 255, 0.07);
+  --bar-bg: #262b33;
+  --divider: rgba(255, 255, 255, 0.09);
   --ghost-bg: transparent;
-  --ghost-line: rgba(255, 255, 255, 0.1);
-  --ghost-ink: #b9cdc7;
-  --ghost-hover-line: rgba(53, 216, 168, 0.5);
-  --ghost-hover-ink: #eaf4f0;
-  --cta-a: #15b183;
-  --cta-b: #0c8f86;
-  --cta-shadow: 0 8px 20px rgba(13, 160, 130, 0.28);
+  --ghost-line: rgba(255, 255, 255, 0.14);
+  --ghost-ink: #c3cad2;
+  --ghost-hover-line: rgba(53, 216, 168, 0.55);
+  --ghost-hover-ink: #f2f4f6;
+  --cta-a: #2bd3a1;
+  --cta-b: #119e7c;
+  --cta-shadow: 0 8px 20px rgba(17, 158, 124, 0.3);
   --status: #3ddba9;
   --status-glow: 0 0 8px #35d8a8;
   --status-err: #ff9d8f;
 
   /* drop zone + paste bar */
-  --drop-line: rgba(53, 216, 168, 0.38);
+  --drop-line: rgba(53, 216, 168, 0.4);
   --drop-line-hot: #35d8a8;
-  --drop-bg: linear-gradient(135deg, rgba(18, 168, 121, 0.14), rgba(11, 123, 132, 0.08));
-  --drop-bg-hot: linear-gradient(135deg, rgba(18, 168, 121, 0.24), rgba(11, 123, 132, 0.14));
-  --dicon-a: #19b586;
-  --dicon-b: #0d8f8b;
-  --dicon-ink: #05130f;
-  --dicon-shadow: 0 8px 20px rgba(13, 160, 130, 0.28);
-  --drop-ink: #f1f9f6;
-  --drop-sub: #8ba69f;
-  --how-line: rgba(255, 255, 255, 0.08);
-  --how-ink: #7d9892;
-  --how-strong: #bfe3d8;
-  --paste-icon: #5e7771;
-  --lift-shadow: none;
-  --btn2-ink: #cfe3dc;
+  --drop-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.015));
+  --drop-bg-hot: linear-gradient(135deg, rgba(53, 216, 168, 0.16), rgba(53, 216, 168, 0.07));
+  --dicon-a: #2bd3a1;
+  --dicon-b: #119e7c;
+  --dicon-ink: #04231a;
+  --dicon-shadow: 0 8px 20px rgba(17, 158, 124, 0.3);
+  --drop-ink: #f7f8fa;
+  --drop-sub: #a3adb8;
+  --how-line: rgba(255, 255, 255, 0.1);
+  --how-ink: #99a3ae;
+  --how-strong: #d9e1e8;
+  --paste-icon: #8e99a5;
+  --lift-shadow: 0 6px 14px rgba(0, 0, 0, 0.22);
+  --btn2-ink: #d3d9e0;
 
   /* stat tiles */
-  --stat-bg: #111c19;
-  --stat-line: rgba(255, 255, 255, 0.075);
-  --stat-shadow: none;
-  --stat-k: #7d9892;
-  --stat-v: #f1f9f6;
-  --hi-bg: linear-gradient(135deg, rgba(18, 168, 121, 0.2), rgba(11, 123, 132, 0.12));
-  --hi-line: rgba(53, 216, 168, 0.3);
-  --hi-k: #8fd9c4;
+  --stat-bg: #15181d;
+  --stat-line: rgba(255, 255, 255, 0.1);
+  --stat-shadow: 0 8px 18px rgba(0, 0, 0, 0.25);
+  --stat-k: #99a3ae;
+  --stat-v: #f7f8fa;
+  --hi-bg: linear-gradient(135deg, rgba(53, 216, 168, 0.16), rgba(53, 216, 168, 0.07));
+  --hi-line: rgba(53, 216, 168, 0.32);
+  --hi-k: #7fe8c8;
   --hi-v: #4fe3b8;
-  --ic-bg: rgba(255, 255, 255, 0.05);
-  --ic-ink: #8bffd9;
+  --ic-bg: rgba(255, 255, 255, 0.06);
+  --ic-ink: #4fe3b8;
   --neg-ink: #ffb28a;
 
   /* queue */
   --chip-bg: rgba(53, 216, 168, 0.12);
   --chip-ink: #4fe3b8;
-  --chip-line: rgba(53, 216, 168, 0.2);
-  --q-meta: #7d9892;
-  --row-bg: #0d1815;
-  --row-line: rgba(255, 255, 255, 0.06);
-  --q-ink: #f1f9f6;
-  --q-mut: #88a29b;
-  --q-out: #5e7771;
-  --th-ring: rgba(255, 255, 255, 0.16);
+  --chip-line: rgba(53, 216, 168, 0.22);
+  --q-meta: #99a3ae;
+  --row-bg: #101216;
+  --row-line: rgba(255, 255, 255, 0.09);
+  --q-ink: #f2f4f6;
+  --q-mut: #a3adb8;
+  --q-out: #8e99a5;
+  --th-ring: rgba(255, 255, 255, 0.18);
   --err-ink: #ff9d8f;
   --row-err-line: rgba(255, 110, 90, 0.3);
   --sc-done-ink: #4fe3b8;
   --sc-done-bg: rgba(53, 216, 168, 0.12);
   --sc-done-line: rgba(53, 216, 168, 0.26);
-  --sc-q-ink: #8ea7a1;
-  --sc-q-bg: rgba(255, 255, 255, 0.05);
-  --sc-q-line: rgba(255, 255, 255, 0.08);
+  --sc-q-ink: #a9b3be;
+  --sc-q-bg: rgba(255, 255, 255, 0.06);
+  --sc-q-line: rgba(255, 255, 255, 0.1);
   --sc-work-ink: #ffd58a;
   --sc-work-bg: rgba(255, 190, 80, 0.12);
   --sc-work-line: rgba(255, 190, 80, 0.3);
   --sc-err-ink: #ff9d8f;
   --sc-err-bg: rgba(255, 110, 90, 0.12);
   --sc-err-line: rgba(255, 110, 90, 0.3);
-  --empty-line: rgba(255, 255, 255, 0.12);
-  --empty-ink: #7d9892;
-  --foot-ink: #5e7771;
-  --foot-code: #8ea7a1;
-  --scroll: rgba(255, 255, 255, 0.14);
-  --scroll-hover: rgba(255, 255, 255, 0.24);
-  --shadow-panel: 0 16px 36px rgba(0, 0, 0, 0.32);
+  --empty-line: rgba(255, 255, 255, 0.14);
+  --empty-ink: #99a3ae;
+  --foot-ink: #8e99a5;
+  --foot-code: #a3adb8;
+  --scroll: rgba(255, 255, 255, 0.16);
+  --scroll-hover: rgba(255, 255, 255, 0.26);
+  --shadow-panel: 0 16px 36px rgba(0, 0, 0, 0.38);
 }
 
 :root[data-theme="light"] {
@@ -304,6 +305,17 @@
 
 :root[data-theme="light"] .tlogo {
   filter: drop-shadow(0 3px 6px rgba(11, 110, 100, 0.18));
+}
+
+/* Dark accent fills are bright mint, so their labels use dark ink (white on mint fails contrast).
+   The checkbox keeps a deeper green so its white check stays visible. */
+:root:not([data-theme="light"]) .seg input:checked + span,
+:root:not([data-theme="light"]) .btn.p {
+  color: var(--on-accent);
+}
+
+:root:not([data-theme="light"]) .chk input:checked + .box {
+  background: linear-gradient(135deg, #149a6e, #0b7a66);
 }
 
 * {

@@ -1,4 +1,4 @@
-/* ByteSize frontend — Pine Darkroom UI.
+/* ByteSize frontend — Slate Darkroom UI.
    All resizing stays in the Rust backend; this file only renders state and
    forwards user actions through Tauri's invoke API. */
 
@@ -619,7 +619,7 @@ function setupTheme() {
     els.themeToggle.setAttribute("aria-pressed", String(light));
 
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", light ? "#f8fcfa" : "#08100e");
+    if (meta) meta.setAttribute("content", light ? "#f8fcfa" : "#090b0d");
 
     if (persist) {
       try {
