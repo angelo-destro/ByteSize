@@ -162,8 +162,6 @@ const els = {
   updateCurrent: $("updateCurrent"),
   updateLatest: $("updateLatest"),
   updateDate: $("updateDate"),
-  updateNotesRow: $("updateNotesRow"),
-  updateNotes: $("updateNotes"),
   updateStatus: $("updateStatus"),
   updateStatusText: $("updateStatusText"),
   updateSpin: $("updateSpin"),
@@ -1124,8 +1122,6 @@ function openUpdateDialog() {
   els.updateCurrent.textContent = els.versionBadge.textContent.trim() || "—";
   els.updateLatest.textContent = "Checking…";
   els.updateDate.textContent = "—";
-  els.updateNotesRow.hidden = true;
-  els.updateNotes.textContent = "";
   els.updateInstallBtn.hidden = true;
   els.updateInstallBtn.disabled = true;
   setUpdateStatus("Checking for updates…", "busy");
@@ -1164,10 +1160,6 @@ async function runUpdateCheck() {
     if (!updateOpen) return;
     els.updateLatest.textContent = "v" + (info?.latest_version || els.updateCurrent.textContent.replace(/^v/, ""));
     els.updateDate.textContent = info?.date || "—";
-    if (info?.notes) {
-      els.updateNotes.textContent = info.notes;
-      els.updateNotesRow.hidden = false;
-    }
     const isNewer = !!info && info.latest_version !== info.current_version;
     if (!isNewer) {
       setUpdateStatus("You're on the latest version — no updates available.", "ok");

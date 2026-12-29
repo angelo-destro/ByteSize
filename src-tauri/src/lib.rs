@@ -606,35 +606,29 @@ struct UpdateInfo {
     current_version: String,
     latest_version: String,
     date: Option<String>,
-    notes: Option<String>,
 }
 
 /// Mirrors `plugins.updater.endpoints[0]` in tauri.conf.json (keep in sync).
 const UPDATES_URL: &str =
     "https://github.com/angelo-destro/ByteSize/releases/latest/download/latest.json";
 
-/// Fetch (pub_date, notes) from the published latest.json, if reachable.
-/// The updater's own check discards these when no newer version exists, but
+/// Fetch pub_date from the published latest.json, if reachable.
+/// The updater's own check discards this when no newer version exists, but
 /// the dialog still wants to show when the current release came out.
-async fn fetch_latest_release() -> (Option<String>, Option<String>) {
+async fn fetch_latest_release_date() -> Option<String> {
     let Ok(resp) = reqwest::get(UPDATES_URL).await else {
-        return (None, None);
+        return None;
     };
     let Ok(v) = resp.json::<serde_json::Value>().await else {
-        return (None, None);
+        return None;
     };
-    let date = v.get("pub_date").and_then(|x| x.as_str()).map(|s| {
+    v.get("pub_date").and_then(|x| x.as_str()).map(|s| {
         if s.len() >= 10 {
             s[..10].to_string()
         } else {
             s.to_string()
         }
-    });
-    let notes = v
-        .get("notes")
-        .and_then(|x| x.as_str())
-        .map(|s| s.to_string());
-    (date, notes)
+    })
 }
 
 #[tauri::command]
@@ -642,7 +636,7 @@ async fn check_update(app: tauri::AppHandle) -> Result<UpdateInfo, String> {
     let current = app.package_info().version.to_string();
     match fetch_update(&app).await? {
         Some(update) => {
-            let (fetched_date, fetched_notes) = fetch_latest_release().await;
+            let fetched_date = fetch_latest_release_date().await;
             let from_update = update.date.map(|d| {
                 let s = d.to_string();
                 if s.len() >= 10 {
@@ -655,16 +649,14 @@ async fn check_update(app: tauri::AppHandle) -> Result<UpdateInfo, String> {
                 current_version: current,
                 latest_version: update.version.clone(),
                 date: from_update.or(fetched_date),
-                notes: update.body.clone().or(fetched_notes),
             })
         }
         None => {
-            let (date, notes) = fetch_latest_release().await;
+            let date = fetch_latest_release_date().await;
             Ok(UpdateInfo {
                 current_version: current.clone(),
                 latest_version: current,
                 date,
-                notes,
             })
         }
     }

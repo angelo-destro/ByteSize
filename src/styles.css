@@ -2394,13 +2394,6 @@ html[data-theme="light"] .bs-help-row:nth-child(odd) {
   text-align: right;
 }
 
-.update-notes {
-  font-weight: 400;
-  color: var(--muted);
-  white-space: pre-line;
-  max-width: 62%;
-}
-
 .update-status {
   display: flex;
   align-items: center;
