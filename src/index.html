@@ -91,6 +91,24 @@
           <h2 class="ct">Resize settings</h2>
 
           <div class="fld">
+            <div class="lbl" id="modeLabel">Resize mode</div>
+            <div class="seg" role="radiogroup" aria-labelledby="modeLabel">
+              <label>
+                <input type="radio" name="resizeMode" value="fit" checked />
+                <span>Fit</span>
+              </label>
+              <label>
+                <input type="radio" name="resizeMode" value="fill" />
+                <span>Fill crop</span>
+              </label>
+              <label>
+                <input type="radio" name="resizeMode" value="pad" />
+                <span>Pad</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="fld">
             <span class="lbl" id="targetLabel">Target size</span>
             <div class="dims" role="group" aria-labelledby="targetLabel">
               <label class="inp dim" for="targetWidth">
@@ -105,7 +123,7 @@
                 <span class="sfx">px</span>
               </label>
             </div>
-            <div class="hint thint">Images fit inside this box — aspect ratio preserved.</div>
+            <div class="hint thint" id="modeHint">Images fit inside this box — aspect ratio preserved.</div>
           </div>
 
           <label class="fld" for="outputFormat">
@@ -139,7 +157,7 @@
             <div class="inp">
               <input id="outputDir" type="text" placeholder="Leave blank for per-folder output" autocomplete="off" spellcheck="false" />
             </div>
-            <div class="hint">Blank = a bytesize-output folder next to each original</div>
+            <div class="hint ohint">Blank = a bytesize-output folder next to each original</div>
           </div>
 
           <div class="sum" aria-label="Batch summary">
@@ -234,6 +252,22 @@
             <span><code>photo-600x600.jpg</code></span>
           </div>
         </main>
+      </div>
+
+      <div id="previewOverlay" class="poverlay" hidden>
+        <div class="pcard" role="dialog" aria-modal="true" aria-labelledby="previewTitle">
+          <div class="phead">
+            <strong id="previewTitle">Preview</strong>
+            <button id="previewClose" class="pclose" type="button" aria-label="Close preview" title="Close preview">
+              <svg aria-hidden="true"><use href="#sym-close" /></svg>
+            </button>
+          </div>
+          <div id="previewCanvas" class="pcanvas fit">
+            <img id="previewImg" src="" alt="" />
+          </div>
+          <p id="previewCaption" class="pcaption"></p>
+          <p class="phint">Preview uses a reduced-size copy; the exported file is full resolution.</p>
+        </div>
       </div>
     </div>
   </body>

@@ -235,6 +235,18 @@ fn compute_dims(
     }
 }
 
+/// Scale-to-cover dimensions: the larger of the two axis scales, rounded
+/// up so both output dimensions are at least the target box.
+fn cover_dims(orig_w: u32, orig_h: u32, target_w: u32, target_h: u32) -> (u32, u32) {
+    if (target_w as u64) * (orig_h as u64) >= (target_h as u64) * (orig_w as u64) {
+        let new_h = ((orig_h as u64) * (target_w as u64)).div_ceil(orig_w as u64).max(1) as u32;
+        (target_w, new_h)
+    } else {
+        let new_w = ((orig_w as u64) * (target_h as u64)).div_ceil(orig_h as u64).max(1) as u32;
+        (new_w, target_h)
+    }
+}
+
 fn encode_image(img: &DynamicImage, format: ImageFormat, quality: u8) -> Result<Vec<u8>, String> {
     let mut cursor = Cursor::new(Vec::new());
     match format {
@@ -258,6 +270,7 @@ fn process_inner(
     job: &Job,
     target_w: u32,
     target_h: u32,
+    mode: &str,
     quality: u8,
     dont_upscale: bool,
 ) -> Result<(u32, u32, u32, u32, u64, u64), String> {
@@ -281,11 +294,52 @@ fn process_inner(
         ));
     }
 
-    let (new_w, new_h) = compute_dims(orig_w, orig_h, target_w, target_h, dont_upscale);
-    let resized = if new_w == orig_w && new_h == orig_h {
-        img
-    } else {
-        img.resize_exact(new_w, new_h, image::imageops::FilterType::Lanczos3)
+    let (resized, new_w, new_h) = match mode {
+        "fill" => {
+            // Scale to cover the box, then center-crop the overflow. With
+            // dont_upscale, an image already inside the box keeps its size.
+            if dont_upscale && orig_w <= target_w && orig_h <= target_h {
+                (img, orig_w, orig_h)
+            } else {
+                let (cov_w, cov_h) = cover_dims(orig_w, orig_h, target_w, target_h);
+                let scaled = img.resize_exact(cov_w, cov_h, image::imageops::FilterType::Lanczos3);
+                let x = (cov_w - target_w) / 2;
+                let y = (cov_h - target_h) / 2;
+                (scaled.crop_imm(x, y, target_w, target_h), target_w, target_h)
+            }
+        }
+        "pad" => {
+            // Fit inside the box, then center on an exact-size canvas:
+            // transparent where the format supports alpha, white for JPEG.
+            let (fit_w, fit_h) = compute_dims(orig_w, orig_h, target_w, target_h, dont_upscale);
+            let fitted = if fit_w == orig_w && fit_h == orig_h {
+                img
+            } else {
+                img.resize_exact(fit_w, fit_h, image::imageops::FilterType::Lanczos3)
+            };
+            let x = (target_w - fit_w) / 2;
+            let y = (target_h - fit_h) / 2;
+            if job.format == ImageFormat::Jpeg {
+                let mut canvas =
+                    image::ImageBuffer::from_pixel(target_w, target_h, image::Rgb([255u8, 255, 255]));
+                image::imageops::overlay(&mut canvas, &fitted.to_rgb8(), x.into(), y.into());
+                (DynamicImage::ImageRgb8(canvas), target_w, target_h)
+            } else {
+                let mut canvas =
+                    image::ImageBuffer::from_pixel(target_w, target_h, image::Rgba([0u8, 0, 0, 0]));
+                image::imageops::overlay(&mut canvas, &fitted.to_rgba8(), x.into(), y.into());
+                (DynamicImage::ImageRgba8(canvas), target_w, target_h)
+            }
+        }
+        _ => {
+            let (fit_w, fit_h) = compute_dims(orig_w, orig_h, target_w, target_h, dont_upscale);
+            let fitted = if fit_w == orig_w && fit_h == orig_h {
+                img
+            } else {
+                img.resize_exact(fit_w, fit_h, image::imageops::FilterType::Lanczos3)
+            };
+            (fitted, fit_w, fit_h)
+        }
     };
 
     let bytes = encode_image(&resized, job.format, quality)?;
@@ -311,12 +365,13 @@ fn process_one(
     job: &Job,
     target_w: u32,
     target_h: u32,
+    mode: &str,
     quality: u8,
     dont_upscale: bool,
 ) -> ResizeResult {
     let input_str = job.input.to_string_lossy().into_owned();
     let name = file_name(&job.input);
-    match process_inner(job, target_w, target_h, quality, dont_upscale) {
+    match process_inner(job, target_w, target_h, mode, quality, dont_upscale) {
         Ok((ow, oh, nw, nh, ob, nb)) => ResizeResult {
             input: input_str,
             name,
@@ -347,11 +402,42 @@ fn process_one(
     }
 }
 
+fn base64_encode(data: &[u8]) -> String {
+    const TABLE: &[u8; 64] =
+        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
+    for chunk in data.chunks(3) {
+        let b = |i: usize| *chunk.get(i).unwrap_or(&0) as u32;
+        let n = (b(0) << 16) | (b(1) << 8) | b(2);
+        out.push(TABLE[(n >> 18) as usize & 63] as char);
+        out.push(TABLE[(n >> 12) as usize & 63] as char);
+        out.push(if chunk.len() > 1 { TABLE[(n >> 6) as usize & 63] as char } else { '=' });
+        out.push(if chunk.len() > 2 { TABLE[n as usize & 63] as char } else { '=' });
+    }
+    out
+}
+
+/// Small JPEG preview of a single image for the queue thumbnails and the
+/// preview dialog. Returns None for unreadable or over-limit files.
+#[tauri::command]
+fn thumbnail(path: String) -> Option<String> {
+    let reader = ImageReader::open(Path::new(&path)).ok()?;
+    let reader = reader.with_guessed_format().ok()?;
+    let img = reader.decode().ok()?;
+    if (img.width() as u64) * (img.height() as u64) > MAX_PIXELS {
+        return None;
+    }
+    let thumb = img.thumbnail(480, 480);
+    let bytes = encode_image(&thumb, ImageFormat::Jpeg, 82).ok()?;
+    Some(format!("data:image/jpeg;base64,{}", base64_encode(&bytes)))
+}
+
 #[tauri::command]
 async fn resize_batch(
     paths: Vec<String>,
     target_width: u32,
     target_height: u32,
+    mode: String,
     output_format: String,
     quality: u8,
     dont_upscale: bool,
@@ -365,7 +451,7 @@ async fn resize_batch(
 
         let run_sequential = |jobs: &[Job]| -> Vec<ResizeResult> {
             jobs.iter()
-                .map(|job| process_one(job, target_width, target_height, quality, dont_upscale))
+                .map(|job| process_one(job, target_width, target_height, &mode, quality, dont_upscale))
                 .collect()
         };
 
@@ -375,7 +461,7 @@ async fn resize_batch(
             match rayon::ThreadPoolBuilder::new().num_threads(workers).build() {
                 Ok(pool) => pool.install(|| {
                     jobs.par_iter()
-                        .map(|job| process_one(job, target_width, target_height, quality, dont_upscale))
+                        .map(|job| process_one(job, target_width, target_height, &mode, quality, dont_upscale))
                         .collect::<Vec<ResizeResult>>()
                 }),
                 Err(_) => run_sequential(&jobs),
@@ -389,7 +475,7 @@ async fn resize_batch(
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![inspect_images, resize_batch])
+        .invoke_handler(tauri::generate_handler![inspect_images, resize_batch, thumbnail])
         .run(tauri::generate_context!())
         .expect("error while running ByteSize");
 }

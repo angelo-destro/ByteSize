@@ -29,7 +29,8 @@ The workspace is split into two focused panes: resize controls on the left and a
 ## Features
 
 - **Queue multiple images** — drop files or folders onto the window, or paste a list of paths. Folders are scanned recursively for images, and duplicates are skipped.
-- **Resize to your target size** — enter a target width and height (each 1–10,000 px). Every image is scaled to fit inside that box with its aspect ratio preserved, so no output exceeds either dimension.
+- **Resize to your target size** — enter a target width and height (each 1–10,000 px) and pick a mode: **Fit** scales inside the box, **Fill crop** covers the box and center-crops to the exact size, **Pad** centers the image on an exact-size canvas. Aspect ratio is never distorted.
+- **Preview before you export** — queue rows show real thumbnails, and clicking one opens a preview of the exact output — cropping, padding, and final dimensions — for the current mode and target.
 - **Prevent upscaling** — keep images that are already smaller than the target at their original dimensions (on by default).
 - **Format and quality control** — keep each file's original format or export the batch as JPEG or PNG. The quality slider (10–100) applies to JPEG output.
 - **Flexible output** — write copies to a `bytesize-output` folder next to each source, or send the whole batch to a custom folder.

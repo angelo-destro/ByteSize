@@ -46,6 +46,9 @@
   --seg-ink: #87a19b;
   --seg-on: linear-gradient(135deg, #14ab7c, #0c8a82);
   --seg-on-shadow: 0 4px 12px rgba(11, 150, 120, 0.3);
+  --checker-a: rgba(255, 255, 255, 0.1);
+  --checker-b: rgba(255, 255, 255, 0.02);
+  --scrim: rgba(3, 8, 6, 0.64);
   --chk-ink: #b9cdc7;
   --chk-off-bg: #0a1512;
   --chk-off-line: rgba(255, 255, 255, 0.16);
@@ -183,6 +186,9 @@
   --seg-ink: #5a7b73;
   --seg-on: linear-gradient(135deg, #12a879, #0b8a82);
   --seg-on-shadow: 0 4px 12px rgba(11, 140, 120, 0.26);
+  --checker-a: rgba(13, 64, 52, 0.12);
+  --checker-b: rgba(13, 64, 52, 0.03);
+  --scrim: rgba(10, 32, 26, 0.38);
   --chk-ink: #37594f;
   --chk-off-bg: #f7fbf9;
   --chk-off-line: rgba(13, 64, 52, 0.25);
@@ -568,6 +574,55 @@ button:focus-visible {
   display: flex;
   flex-direction: column;
   min-width: 0;
+}
+
+.seg {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  background: var(--seg-bg);
+  border: 1px solid var(--seg-line);
+  border-radius: 11px;
+  padding: 3px;
+  margin-top: 5px;
+}
+
+.seg label {
+  display: block;
+  position: relative;
+  cursor: pointer;
+}
+
+.seg input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.seg span {
+  display: block;
+  padding: 5px 0;
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  border-radius: 8px;
+  color: var(--seg-ink);
+  transition: color 0.12s ease;
+}
+
+.seg input:checked + span {
+  background: var(--seg-on);
+  color: #ffffff;
+  box-shadow: var(--seg-on-shadow);
+}
+
+.seg input:focus-visible + span {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .dims {
@@ -1395,6 +1450,128 @@ input[type="range"]#qualityRange {
   background: linear-gradient(140deg, #6f8b85, #33474a);
 }
 
+.th img.thumbimg {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+}
+
+.th[role="button"] {
+  cursor: pointer;
+}
+
+.th[role="button"]:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* ---------- preview overlay ---------- */
+
+.poverlay[hidden] {
+  display: none;
+}
+
+.poverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: var(--scrim);
+}
+
+.pcard {
+  width: min(540px, 94vw);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 16px 18px 14px;
+  box-shadow: var(--shadow-panel);
+}
+
+.phead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.phead strong {
+  font-size: 13.5px;
+  color: var(--strong);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pclose {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--dim2);
+  cursor: pointer;
+  padding: 0;
+}
+
+.pclose svg {
+  width: 12px;
+  height: 12px;
+}
+
+.pclose:hover {
+  color: var(--strong);
+  background: var(--tb-hover);
+}
+
+.pcanvas {
+  margin: 14px auto 0;
+  width: min(100%, calc(54vh * var(--ar, 1)));
+  aspect-ratio: var(--ar, 1);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--ctl-bg);
+  display: flex;
+}
+
+.pcanvas img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.pcanvas.fill img {
+  object-fit: cover;
+}
+
+.pcanvas.pad {
+  background:
+    repeating-conic-gradient(var(--checker-a) 0% 25%, var(--checker-b) 0% 50%) 0 0 / 18px 18px;
+}
+
+.pcaption {
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--dim2);
+  text-align: center;
+}
+
+.phint {
+  margin-top: 4px;
+  font-size: 10.5px;
+  color: var(--dim);
+  text-align: center;
+}
+
 .rmain {
   min-width: 0;
 }
@@ -1542,23 +1719,49 @@ input[type="range"]#qualityRange {
   }
 
   .side {
-    gap: 6px;
-    padding: 11px 14px 10px;
+    gap: 4px;
+    padding: 9px 14px 9px;
   }
 
-  .thint {
+  .thint,
+  .ohint {
     display: none;
   }
 
+  .seg {
+    margin-top: 3px;
+  }
+
+  .seg span {
+    padding: 4px 0;
+  }
+
+  .dims {
+    margin-top: 3px;
+  }
+
+  .inp {
+    margin-top: 3px;
+  }
+
+  .inp input,
+  .inp select {
+    height: 32px;
+  }
+
+  .qline {
+    margin-top: 4px;
+  }
+
   .sum {
-    padding: 9px 11px;
-    gap: 6px;
+    padding: 7px 11px;
+    gap: 5px;
     margin-top: 0;
   }
 
   .acts {
-    padding-top: 9px;
-    gap: 7px;
+    padding-top: 7px;
+    gap: 6px;
   }
 
   .main {

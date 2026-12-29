@@ -45,6 +45,13 @@ const els = {
   themeToggle: $("themeToggle"),
   themeLabel: $("themeLabel"),
   versionBadge: $("versionBadge"),
+  modeHint: $("modeHint"),
+  previewOverlay: $("previewOverlay"),
+  previewCanvas: $("previewCanvas"),
+  previewImg: $("previewImg"),
+  previewCaption: $("previewCaption"),
+  previewTitle: $("previewTitle"),
+  previewClose: $("previewClose"),
   winMin: $("winMin"),
   winMax: $("winMax"),
   winClose: $("winClose")
@@ -64,10 +71,28 @@ function clampTarget(el) {
   return Math.min(10000, v);
 }
 
-// The target is a box: every image is scaled to fit inside it with its
-// aspect ratio preserved, so neither output dimension exceeds the box.
+// The target is a box. How an image lands in it depends on the mode:
+//   fit  — scaled to fit inside, aspect preserved, output size varies
+//   fill — scaled to cover, then center-cropped to the exact box
+//   pad  — scaled to fit, centered on an exact-size canvas (nothing cut)
 function targetDims() {
   return { width: clampTarget(els.targetWidth), height: clampTarget(els.targetHeight) };
+}
+
+function modeValue() {
+  const checked = document.querySelector('input[name="resizeMode"]:checked');
+  return checked ? checked.value : "fit";
+}
+
+const MODE_LABELS = { fit: "Fit", fill: "Fill crop", pad: "Pad" };
+const MODE_HINTS = {
+  fit: "Images fit inside this box — aspect ratio preserved.",
+  fill: "Scaled to fill the box, then center-cropped.",
+  pad: "Centered on an exact-size canvas — nothing is cut off."
+};
+
+function syncModeHint() {
+  if (els.modeHint) els.modeHint.textContent = MODE_HINTS[modeValue()] || MODE_HINTS.fit;
 }
 
 function fmtBytes(bytes) {
@@ -89,14 +114,21 @@ function escapeHtml(text) {
 function previewDims(item) {
   if (!item.width || !item.height) return null;
   const box = targetDims();
-  if (els.dontUpscale.checked && item.width <= box.width && item.height <= box.height) {
-    return [item.width, item.height];
+  const mode = modeValue();
+  const ow = item.width;
+  const oh = item.height;
+  const inside = ow <= box.width && oh <= box.height;
+  if (mode === "fill") {
+    if (els.dontUpscale.checked && inside) return [ow, oh];
+    return [box.width, box.height];
   }
-  // Width limiting when box.width / item.width <= box.height / item.height.
-  if (box.width * item.height <= box.height * item.width) {
-    return [box.width, Math.max(1, Math.round((item.height * box.width) / item.width))];
+  if (mode === "pad") return [box.width, box.height];
+  if (els.dontUpscale.checked && inside) return [ow, oh];
+  // Width limiting when box.width / ow <= box.height / oh.
+  if (box.width * oh <= box.height * ow) {
+    return [box.width, Math.max(1, Math.round((oh * box.width) / ow))];
   }
-  return [Math.max(1, Math.round((item.width * box.height) / item.height)), box.height];
+  return [Math.max(1, Math.round((ow * box.height) / oh)), box.height];
 }
 
 function extOf(name) {
@@ -209,8 +241,33 @@ function renderList() {
 
     const tile = document.createElement("div");
     tile.className = "th " + thumbClass(item.name);
-    tile.textContent = extOf(item.name);
-    tile.setAttribute("aria-hidden", "true");
+    if (!item.error && item.thumb) {
+      const mode = modeValue();
+      const img = document.createElement("img");
+      img.className = "thumbimg";
+      img.src = item.thumb;
+      img.alt = "";
+      img.style.objectFit = mode === "fill" ? "cover" : "contain";
+      tile.appendChild(img);
+      if (mode === "pad") {
+        tile.style.background =
+          "repeating-conic-gradient(var(--checker-a) 0% 25%, var(--checker-b) 0% 50%) 0 0 / 12px 12px";
+      }
+      tile.setAttribute("role", "button");
+      tile.setAttribute("tabindex", "0");
+      tile.setAttribute("aria-label", "Preview " + item.name);
+      tile.title = "Preview " + item.name;
+      tile.addEventListener("click", () => openPreview(item));
+      tile.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openPreview(item);
+        }
+      });
+    } else {
+      tile.textContent = extOf(item.name);
+      tile.setAttribute("aria-hidden", "true");
+    }
     li.appendChild(tile);
 
     const main = document.createElement("div");
@@ -264,6 +321,75 @@ function renderList() {
 
   els.itemList.replaceChildren(frag);
   renderStats();
+  syncPreview();
+}
+
+/* ---------- preview dialog + thumbnails ---------- */
+
+let previewItem = null;
+let thumbQueue = [];
+let thumbActive = 0;
+
+function openPreview(item) {
+  if (!item || item.error || !item.thumb) return;
+  previewItem = item;
+  refreshPreview();
+  els.previewOverlay.hidden = false;
+  els.previewClose.focus();
+}
+
+function refreshPreview() {
+  if (!previewItem) return;
+  const item = previewItem;
+  const box = targetDims();
+  const mode = modeValue();
+  const p = previewDims(item);
+  els.previewTitle.textContent = item.name;
+  els.previewImg.src = item.thumb || "";
+  els.previewCanvas.className = "pcanvas " + mode;
+  if (p) els.previewCanvas.style.setProperty("--ar", String(p[0] / p[1]));
+  els.previewCaption.textContent = p
+    ? item.width + "×" + item.height + " → " + p[0] + "×" + p[1] +
+      " · " + (MODE_LABELS[mode] || mode) + " · box " + box.width + "×" + box.height
+    : item.name;
+}
+
+function closePreview() {
+  previewItem = null;
+  els.previewOverlay.hidden = true;
+}
+
+function syncPreview() {
+  if (els.previewOverlay.hidden) return;
+  if (!previewItem || !items.includes(previewItem)) closePreview();
+  else refreshPreview();
+}
+
+function queueThumbs() {
+  items.forEach((it) => {
+    if (it.error || it.thumb || it.thumbPending) return;
+    it.thumbPending = true;
+    thumbQueue.push(it);
+  });
+  pumpThumbs();
+}
+
+function pumpThumbs() {
+  while (thumbActive < 3 && thumbQueue.length) {
+    const it = thumbQueue.shift();
+    thumbActive++;
+    invoke("thumbnail", { path: it.path })
+      .then((url) => {
+        if (url && items.includes(it)) it.thumb = url;
+      })
+      .catch(() => {})
+      .finally(() => {
+        it.thumbPending = false;
+        thumbActive--;
+        if (items.includes(it)) renderList();
+        pumpThumbs();
+      });
+  }
 }
 
 /* ---------- backend actions ---------- */
@@ -304,6 +430,7 @@ async function addPaths(paths) {
     setStatus("Could not read those paths: " + err, "err");
   }
   renderList();
+  queueThumbs();
 }
 
 async function resizeAll() {
@@ -321,6 +448,7 @@ async function resizeAll() {
       paths: valid.map((it) => it.path),
       targetWidth: box.width,
       targetHeight: box.height,
+      mode: modeValue(),
       outputFormat: els.outputFormat.value,
       quality: parseInt(els.qualityRange.value, 10) || 85,
       dontUpscale: els.dontUpscale.checked,
@@ -499,6 +627,17 @@ function init() {
   [els.targetWidth, els.targetHeight, els.outputFormat, els.dontUpscale].forEach((el) => {
     el.addEventListener("input", renderList);
     el.addEventListener("change", renderList);
+  });
+  document.querySelectorAll('input[name="resizeMode"]').forEach((radio) => {
+    radio.addEventListener("change", () => { syncModeHint(); renderList(); });
+  });
+  syncModeHint();
+  els.previewClose.addEventListener("click", closePreview);
+  els.previewOverlay.addEventListener("click", (e) => {
+    if (e.target === els.previewOverlay) closePreview();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !els.previewOverlay.hidden) closePreview();
   });
   els.qualityRange.addEventListener("input", syncQuality);
 
