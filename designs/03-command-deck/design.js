@@ -1,0 +1,382 @@
+/* 03 · Command Deck — graphite keyboard-first console with a ⌘K command palette. */
+
+import { mount } from "../shared/ui.js";
+import { icon, PRESETS, FORMATS, MODES } from "../shared/icons.js";
+
+const MODE_ICON = { fit: "fit", fill: "crop", pad: "frame" };
+
+const PALETTE_HTML = `
+  <div class="deck-palette" id="deck-palette" hidden>
+    <div class="dp-backdrop" data-pal-close></div>
+    <div class="dp-card" role="dialog" aria-modal="true" aria-label="Command palette">
+      <div class="dp-search">
+        <span class="dp-search-ic">${icon("search", 17)}</span>
+        <input id="dp-input" type="text" placeholder="Type a command, preset or format…" autocomplete="off" spellcheck="false" aria-label="Search commands" />
+        <kbd class="kbd">esc</kbd>
+      </div>
+      <div class="dp-list" id="dp-list" role="listbox" aria-label="Commands"></div>
+      <div class="dp-foot">
+        <span><kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd> navigate</span>
+        <span><kbd class="kbd">↵</kbd> run</span>
+        <span><kbd class="kbd">esc</kbd> close</span>
+        <span class="dp-brand">ByteSize / Command</span>
+      </div>
+    </div>
+  </div>`;
+
+function buildCommands(ctx) {
+  const { engine, state } = ctx;
+  const s = state.settings;
+  const ready = state.items.filter((it) => it.width > 0).length;
+  const list = [
+    { group: "Actions", label: "Resize all images", hint: ready ? `${ready} ready` : "queue empty", icon: "zap", kbd: "Ctrl ↵", run: () => engine.resizeAll(), keys: "run start resize batch convert go" },
+    { group: "Actions", label: "Add images…", hint: "from disk", icon: "image-plus", kbd: "Ctrl O", run: () => ctx.openPicker(), keys: "open pick browse file upload" },
+    { group: "Actions", label: "Add a folder…", icon: "folder-open", run: () => ctx.openFolderPicker(), keys: "open import directory batch" },
+    { group: "Actions", label: "Try sample photos", hint: "8 demo images", icon: "sparkles", run: () => engine.addSamples(), keys: "demo example sample load" },
+    { group: "Actions", label: "Download all as ZIP", hint: state.items.some((it) => it.status === "done") ? "batch archive" : "resize first", icon: "archive", run: () => engine.downloadAllZip(), keys: "save export archive zip" },
+    { group: "Actions", label: "Save results to folder…", icon: "folder-down", run: () => engine.exportToFolder(), keys: "export directory write disk" },
+    { group: "Actions", label: "Clear queue", icon: "trash", run: () => { if (!state.resizing) engine.clear(); }, keys: "remove reset empty delete all" },
+    { group: "Actions", label: "Open keyboard shortcuts", icon: "keyboard", kbd: "?", run: () => ctx.openHelp(), keys: "help keys cheat sheet" },
+    { group: "View", label: state.view.compare ? "Hide before / after compare" : "Show before / after compare", icon: "columns-2", kbd: "C", run: () => engine.setView({ compare: !state.view.compare }), keys: "split slider compare diff" },
+    { group: "View", label: state.view.zoom === "100" ? "Zoom preview to fit" : "Zoom preview to 100%", icon: state.view.zoom === "100" ? "zoom-out" : "zoom-in", run: () => engine.setView({ zoom: state.view.zoom === "100" ? "fit" : "100" }), keys: "zoom actual pixels scale" },
+  ];
+  for (const m of MODES) {
+    list.push({ group: "Mode", label: `Mode: ${m.label}`, hint: m.id === s.mode ? "current" : m.hint, icon: MODE_ICON[m.id], run: () => engine.setSetting("mode", m.id), keys: `mode ${m.id} crop fit pad ${m.short}` });
+  }
+  for (const f of FORMATS) {
+    list.push({ group: "Format", label: `Format: ${f.label}`, hint: f.id === s.format ? "current" : f.hint, icon: "file-image", run: () => engine.setSetting("format", f.id), keys: `format ${f.id} output encode ${f.label}` });
+  }
+  for (const p of PRESETS) {
+    list.push({ group: "Presets", label: `Preset: ${p.label}`, hint: `${p.w}×${p.h}`, icon: "hash", run: () => engine.applyPreset(p), keys: `preset size ${p.id} ${p.short} ${p.w} ${p.h} ${p.group}` });
+  }
+  return list;
+}
+
+export const config = {
+  id: "command-deck",
+  theme: "dark",
+
+  template(h) {
+    return `
+      <header class="top">
+        <div class="brand">
+          ${h.logo(23)}
+          <span class="brand-name">ByteSize</span>
+          <span class="brand-slash">/</span>
+          <span class="brand-mod">command deck</span>
+        </div>
+
+        <div class="top-center">
+          <button type="button" class="pal-btn" data-action="palette" aria-label="Open command palette">
+            ${h.icon("search", 15)}
+            <span class="pal-placeholder">Jump to a preset or command…</span>
+            <kbd class="kbd">Ctrl</kbd><kbd class="kbd">K</kbd>
+          </button>
+        </div>
+
+        <div class="top-acts">
+          <button type="button" class="icon-btn top-help" data-action="help" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">${h.icon("keyboard", 17)}</button>
+          ${h.win()}
+        </div>
+        <div class="top-progress" aria-hidden="true"><span data-progress-bar></span></div>
+      </header>
+
+      <nav class="rail" aria-label="Quick actions">
+        <button type="button" class="rail-btn rail-add" data-action="add" data-tip="Add images · Ctrl O" aria-label="Add images">${h.icon("image-plus", 19)}</button>
+        <button type="button" class="rail-btn" data-action="addFolder" data-tip="Add a folder" aria-label="Add a folder">${h.icon("folder-open", 19)}</button>
+        <button type="button" class="rail-btn" data-action="samples" data-tip="Try sample photos" aria-label="Try sample photos">${h.icon("sparkles", 19)}</button>
+        <span class="rail-sep" aria-hidden="true"></span>
+        <button type="button" class="rail-btn" data-action="zip" data-tip="Download ZIP" aria-label="Download ZIP">${h.icon("archive", 19)}</button>
+        <button type="button" class="rail-btn" data-action="exportFolder" data-tip="Save results to folder" aria-label="Save results to folder">${h.icon("folder-down", 19)}</button>
+        <span class="rail-grow" aria-hidden="true"></span>
+        <button type="button" class="rail-btn" data-action="help" data-tip="Shortcuts · ?" aria-label="Keyboard shortcuts">${h.icon("help-circle", 19)}</button>
+        <button type="button" class="rail-btn" data-action="reset" data-tip="Reset settings" aria-label="Reset settings">${h.icon("rotate-ccw", 19)}</button>
+      </nav>
+
+      <main class="main">
+        <div class="canvas-head">
+          <div class="ch-left">
+            <b data-count="selName">No image selected</b>
+            <span class="ch-meta"><span data-count="selFlowShort">—</span></span>
+          </div>
+          <div class="ch-tools">
+            <button type="button" class="tool-btn" data-action="compare" title="Before / after split (C)">${h.icon("columns-2", 15)}<span>Compare</span></button>
+            <div class="zoom-seg" role="group" aria-label="Preview zoom">
+              <button type="button" data-zoom="fit" class="is-active">Fit</button>
+              <button type="button" data-zoom="100">100%</button>
+            </div>
+            <button type="button" class="tool-btn tool-dl" data-action="downloadSelected" title="Download the selected result">${h.icon("download", 15)}<span>Download</span></button>
+          </div>
+        </div>
+
+        <div class="canvas-slot" data-slot="stage"></div>
+
+        <section class="film" aria-label="Queue filmstrip">
+          <div class="film-head">
+            <span class="mono-lbl">Queue</span>
+            <span class="film-count"><b data-count="fresh">0</b> of <span data-count="fAll">0</span> resized</span>
+            <span class="film-hint">Click a frame to preview</span>
+            <button type="button" class="film-clear" data-action="clear" title="Remove every image from the queue">${h.icon("trash", 11)}<span>Clear</span></button>
+          </div>
+          <ul class="ql" data-slot="queue"></ul>
+        </section>
+      </main>
+
+      <aside class="side">
+        <div class="telemetry">
+          <div class="tele-head">
+            <span class="mono-lbl">Batch telemetry</span>
+            <span class="tele-live">live</span>
+          </div>
+          <div data-slot="stats"></div>
+        </div>
+
+        <div class="settings-scroll">
+          <section class="sect">
+            <div class="sect-head"><span class="mono-lbl">Target</span><span class="sect-hint" data-count="lockState">Unlocked</span></div>
+            <div class="quick-presets">${h.presetChips({ ids: ["ig-post", "yt-thumb", "og", "fhd"] })}</div>
+            <div class="inp sel-inp">
+              ${h.presetSelect()}
+              <span class="cv">${h.icon("chev-down", 15)}</span>
+            </div>
+            <div class="dims">
+              <div class="inp"><span class="dimtag">W</span><input type="number" data-bind="width" min="1" max="10000" inputmode="numeric" aria-label="Width in pixels" /></div>
+              <span class="dimx">×</span>
+              <div class="inp"><span class="dimtag">H</span><input type="number" data-bind="height" min="1" max="10000" inputmode="numeric" aria-label="Height in pixels" /></div>
+              <button type="button" class="lock-btn" data-action="lock" title="Lock aspect ratio" aria-label="Lock aspect ratio">${h.icon("lock", 15)}</button>
+            </div>
+            ${h.modeSeg({ icons: true, short: true })}
+            <label class="sw-row">
+              <span class="sw-txt"><b>Never enlarge</b><span>Keep small images at their original size</span></span>
+              <input class="sw" type="checkbox" data-bind="noUpscale" aria-label="Never enlarge" />
+            </label>
+          </section>
+
+          <section class="sect">
+            <div class="sect-head"><span class="mono-lbl">Output</span><span class="sect-hint" data-count="formatLabel">Original</span></div>
+            ${h.formatChips()}
+            <div class="fld" data-when="quality">
+              <div class="fld-head"><span class="mini-lbl">Quality</span><span class="qval" data-count="quality">85%</span></div>
+              <input class="range" type="range" min="10" max="100" step="1" data-bind="quality" aria-label="Quality" />
+            </div>
+            <div class="target-box">
+              <div class="sw-row">
+                <span class="sw-txt"><b>Target file size</b><span>Auto-tune quality to a KB limit</span></span>
+                <input class="sw" type="checkbox" data-bind="targetOn" aria-label="Target file size" />
+              </div>
+              <div class="inp kb-inp">
+                <input type="number" data-bind="targetKb" min="5" max="100000" step="10" aria-label="Target size in kilobytes" />
+                <span class="sfx">KB max</span>
+              </div>
+              <p class="note" data-when="target-note">PNG is lossless — target size only applies to JPEG and WebP.</p>
+            </div>
+          </section>
+
+          <section class="sect">
+            <div class="sect-head"><span class="mono-lbl">Naming</span><span class="sect-hint" data-count="selOutName">—</span></div>
+            <div class="inp sel-inp">
+              <select data-bind="naming" aria-label="File naming">
+                <option value="dims">Name + dimensions</option>
+                <option value="custom">Name + custom suffix</option>
+              </select>
+              <span class="cv">${h.icon("chev-down", 15)}</span>
+            </div>
+            <div class="inp suffix-inp" data-when="custom-suffix">
+              <span class="sfx">Suffix</span>
+              <input type="text" data-bind="suffix" maxlength="40" placeholder="-web" aria-label="Custom file suffix" />
+            </div>
+          </section>
+        </div>
+
+        <div class="deck-foot">
+          <button type="button" class="btn btn-primary deck-resize" data-action="resize" title="Resize everything (Ctrl+Enter)">
+            ${h.icon("zap", 16, "zap-on")}${h.icon("loader", 16, "spin zap-busy")}
+            <span data-count="actionLabel">Resize all</span>
+            <kbd class="kbd">Ctrl ↵</kbd>
+          </button>
+          <button type="button" class="deck-zip" data-action="zip" title="Download all results as ZIP" aria-label="Download all results as ZIP">${h.icon("archive", 16)}</button>
+        </div>
+      </aside>
+
+      ${h.hiddenInputs()}
+    `;
+  },
+
+  hooks: {
+    onMount(ctx) {
+      const wrap = document.createElement("div");
+      wrap.innerHTML = PALETTE_HTML;
+      const pal = wrap.firstElementChild;
+      document.body.appendChild(pal);
+      const input = pal.querySelector("#dp-input");
+      const listEl = pal.querySelector("#dp-list");
+
+      let open = false;
+      let filtered = [];
+      let active = 0;
+      let flat = [];
+      let closeTimer = 0;
+
+      function renderList() {
+        const q = input.value.trim().toLowerCase();
+        const all = buildCommands(ctx);
+        if (!q) filtered = all;
+        else {
+          const scored = [];
+          all.forEach((cmd, order) => {
+            const hay = `${cmd.label} ${cmd.hint || ""} ${cmd.group} ${cmd.keys || ""}`.toLowerCase();
+            const at = hay.indexOf(q);
+            if (at < 0) return;
+            const label = cmd.label.toLowerCase();
+            const score = label.startsWith(q) ? 0 : label.includes(q) ? 1 : at + 2;
+            scored.push({ cmd, score, order });
+          });
+          scored.sort((a, b) => a.score - b.score || a.order - b.order);
+          filtered = scored.map((x) => x.cmd);
+        }
+        if (active >= filtered.length) active = Math.max(0, filtered.length - 1);
+        if (!filtered.length) {
+          listEl.innerHTML = `<div class="dp-empty">${icon("search", 20)}<b>No matches for “${String(input.value).replace(/[<>&"]/g, "")}”</b><span>Try “resize”, “webp”, “instagram” or “zip”.</span></div>`;
+          return;
+        }
+        let html = "";
+        let lastGroup = "";
+        filtered.forEach((cmd, i) => {
+          if (cmd.group !== lastGroup) {
+            html += `<div class="dp-group">${cmd.group}</div>`;
+            lastGroup = cmd.group;
+          }
+          html += `<button type="button" class="dp-item${i === active ? " is-active" : ""}" role="option" aria-selected="${i === active}" data-idx="${i}">
+            ${icon(cmd.icon, 16)}
+            <span class="dp-label">${cmd.label}</span>
+            ${cmd.hint ? `<span class="dp-hint">${cmd.hint}</span>` : ""}
+            ${cmd.kbd ? `<kbd class="kbd">${cmd.kbd}</kbd>` : ""}
+          </button>`;
+        });
+        listEl.innerHTML = html;
+        const act = listEl.querySelector(".dp-item.is-active");
+        if (act) act.scrollIntoView({ block: "nearest" });
+      }
+
+      function runIndex(i) {
+        const cmd = filtered[i];
+        if (!cmd) return;
+        closePalette();
+        setTimeout(() => {
+          try {
+            cmd.run();
+          } catch (err) {
+            console.error(err);
+          }
+        }, 40);
+      }
+
+      function move(delta) {
+        if (!filtered.length) return;
+        active = (active + delta + filtered.length) % filtered.length;
+        renderList();
+      }
+
+      function openPalette() {
+        clearTimeout(closeTimer);
+        open = true;
+        input.value = "";
+        active = 0;
+        pal.hidden = false;
+        renderList();
+        requestAnimationFrame(() => pal.classList.add("in"));
+        setTimeout(() => input.focus({ preventScroll: true }), 30);
+      }
+
+      function closePalette() {
+        if (!open) return;
+        open = false;
+        pal.classList.remove("in");
+        closeTimer = setTimeout(() => {
+          pal.hidden = true;
+        }, 170);
+      }
+
+      input.addEventListener("input", () => {
+        active = 0;
+        renderList();
+      });
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          move(1);
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          move(-1);
+        } else if (e.key === "Enter") {
+          e.preventDefault();
+          runIndex(active);
+        } else if (e.key === "Escape") {
+          e.preventDefault();
+          closePalette();
+        }
+      });
+      listEl.addEventListener("click", (e) => {
+        const item = e.target instanceof Element ? e.target.closest(".dp-item") : null;
+        if (item) runIndex(Number(item.dataset.idx));
+      });
+      listEl.addEventListener("mousemove", (e) => {
+        const item = e.target instanceof Element ? e.target.closest(".dp-item") : null;
+        if (!item) return;
+        const idx = Number(item.dataset.idx);
+        if (idx !== active) {
+          active = idx;
+          listEl.querySelectorAll(".dp-item").forEach((el) => {
+            const on = Number(el.dataset.idx) === active;
+            el.classList.toggle("is-active", on);
+            el.setAttribute("aria-selected", String(on));
+          });
+        }
+      });
+      pal.addEventListener("click", (e) => {
+        const t = e.target instanceof Element ? e.target : null;
+        if (t && t.closest("[data-pal-close]")) closePalette();
+      });
+      window.addEventListener("keydown", (e) => {
+        if (open && e.key === "Escape") {
+          e.preventDefault();
+          closePalette();
+        }
+      });
+
+      ctx.openPalette = openPalette;
+      ctx.closePalette = closePalette;
+    },
+
+    onCtrlK(ctx) {
+      if (ctx.openPalette) {
+        ctx.openPalette();
+        return true;
+      }
+      return false;
+    },
+
+    onEscape(ctx) {
+      const pal = document.getElementById("deck-palette");
+      if (pal && !pal.hidden) {
+        ctx.closePalette?.();
+        return true;
+      }
+      return false;
+    },
+
+    onAction(action, el, ctx) {
+      if (action === "palette") ctx.openPalette?.();
+    },
+
+    onKey(e, ctx) {
+      if (e.key.toLowerCase() === "c") {
+        ctx.engine.setView({ compare: !ctx.state.view.compare });
+        return true;
+      }
+      return false;
+    },
+  },
+};
+
+mount(document.getElementById("app"), config);

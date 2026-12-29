@@ -7,7 +7,9 @@
   "scripts": {
     "tauri": "tauri",
     "dev": "tauri dev",
-    "build": "tauri build"
+    "build": "tauri build",
+    "designs": "node designs/server.mjs",
+    "test": "node --test designs/tests/showcase.test.mjs"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2"

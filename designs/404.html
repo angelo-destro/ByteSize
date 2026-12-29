@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Page not found — ByteSize design concepts</title>
+  <meta name="color-scheme" content="light" />
+  <link rel="icon" href="/shared/logo.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/shared/fonts.css" />
+  <style>
+    :root {
+      --paper: #f3f4ef;
+      --ink: #0f1a15;
+      --muted: #5e6f66;
+      --line: #dfe4dc;
+      --green: #12a879;
+      --green-deep: #0b7b84;
+      --font: "Inter", "Segoe UI", system-ui, sans-serif;
+      --serif: "Fraunces", Georgia, serif;
+      --mono: "JetBrains Mono", Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 32px;
+      font-family: var(--font);
+      color: var(--ink);
+      background:
+        radial-gradient(760px 460px at 82% 0%, rgba(18, 168, 121, 0.16), transparent 70%),
+        radial-gradient(circle at 1px 1px, rgba(15, 26, 21, 0.07) 1px, transparent 1.4px) 0 0 / 24px 24px,
+        var(--paper);
+      -webkit-font-smoothing: antialiased;
+    }
+    main {
+      width: min(560px, 100%);
+      text-align: center;
+    }
+    img { width: 64px; height: 64px; filter: drop-shadow(0 10px 18px rgba(18, 168, 121, 0.3)); }
+    .code {
+      margin: 26px 0 0;
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--green-deep);
+    }
+    h1 {
+      margin: 12px 0 0;
+      font-family: var(--serif);
+      font-weight: 500;
+      font-size: clamp(38px, 6vw, 58px);
+      line-height: 1.02;
+      letter-spacing: -0.035em;
+    }
+    h1 em {
+      font-style: italic;
+      font-weight: 420;
+      background: linear-gradient(100deg, var(--green), var(--green-deep));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    p {
+      margin: 16px auto 0;
+      max-width: 420px;
+      font-size: 14.5px;
+      line-height: 1.65;
+      color: var(--muted);
+    }
+    code {
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(15, 26, 21, 0.06);
+      color: var(--ink);
+    }
+    a.btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 46px;
+      margin-top: 28px;
+      padding: 0 22px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #17b886, #12a879 55%, #0e9580);
+      color: #03231c;
+      font-size: 13.5px;
+      font-weight: 650;
+      text-decoration: none;
+      box-shadow: 0 16px 28px -12px rgba(18, 168, 121, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+      transition: transform 0.16s, box-shadow 0.16s;
+    }
+    a.btn:hover { transform: translateY(-1px); box-shadow: 0 20px 32px -12px rgba(18, 168, 121, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.4); }
+    nav { margin-top: 18px; display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; }
+    nav a { font-size: 12.5px; font-weight: 600; color: var(--muted); text-decoration: none; border-bottom: 1px solid var(--line); padding-bottom: 1px; }
+    nav a:hover { color: var(--green-deep); border-color: var(--green); }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="/shared/logo.svg" alt="" />
+    <p class="code">Error 404 · nothing on this canvas</p>
+    <h1>This page was <em>cropped out.</em></h1>
+    <p>The address <code id="path">/missing</code> doesn’t match any of the ten design concepts. Head back to the gallery to pick one.</p>
+    <a class="btn" href="/">Back to all 10 designs <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+    <nav aria-label="Popular pages">
+      <a href="/view.html?d=evergreen-studio&amp;samples=1">Review mode</a>
+      <a href="/04-compare-first/?samples=1">Compare First</a>
+      <a href="/09-aurora-glass/?samples=1">Aurora Glass</a>
+    </nav>
+  </main>
+  <script>
+    document.getElementById("path").textContent = location.pathname.length > 48 ? location.pathname.slice(0, 45) + "…" : location.pathname;
+  </script>
+</body>
+</html>
