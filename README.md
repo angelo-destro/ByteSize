@@ -59,18 +59,4 @@ If two outputs in the same batch would share a name, the later one receives a nu
 - **Safety limit** — images over 60 megapixels are rejected in v1 to keep memory use in check.
 - **Format support** — reads JPEG, PNG, WebP, GIF, and BMP; exports JPEG or PNG, or each file's original format.
 
-## Design concepts
 
-The `designs/` folder holds a standalone gallery of **10 interactive layout and style concepts** for ByteSize: Evergreen Studio, Daylight Workbench, Command Deck, Compare First, ByteTerminal, Soft Sage, Bento Grid, The Press, Aurora Glass and Zen Minimal. Each concept is a working prototype rather than a static mockup — they all share a small browser engine that performs real client-side resizing with Canvas, so the controls, animations and keyboard shortcuts can be tried before touching the Tauri app.
-
-```bash
-npm run designs
-```
-
-Open <http://localhost:4180> to browse the gallery, or use **Review mode** (`/view.html?d=<concept>&samples=1`) to step through the concepts with `←` / `→` while the built-in sample photos load. If port 4180 is busy the server picks the next free port and prints the address.
-
-- **Same brand green, ten expressions** — green stays the thread through every concept, from soft sage light UIs to glowing aurora glass.
-- **Everything the app offers, plus new ideas** — drag-and-drop, presets, aspect lock, Fit / Crop / Pad modes, before-and-after compare on the preview, 1:1 zoom, quality control, plus prototype extras such as WebP export, a target file size (KB) ceiling, ZIP download, folder export and keyboard shortcuts (`Ctrl+O`, `Ctrl+Enter`, `C`, `?`, `G`).
-- **No build step, no network** — plain ES modules, bundled fonts and procedural sample photos, served by a zero-dependency Node static server (`designs/server.mjs`). Nothing here is bundled into the Tauri app or reads/writes files outside the browser sandbox.
-
-Run the showcase checks with `npm test` (server routes, MIME types, registry and file consistency, module syntax).

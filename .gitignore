@@ -26,3 +26,6 @@ dist-ssr
 
 # Graphify knowledge graph (local only)
 graphify-out/
+
+# Design showcase (removed from the repo — keep it out)
+designs/
