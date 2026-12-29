@@ -1,4 +1,4 @@
-use image::{DynamicImage, ImageFormat, ImageReader};
+use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader};
 use rayon::prelude::*;
 use serde::Serialize;
 use std::collections::HashSet;
@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 /// Hard ceiling for a single source image in v1: protects memory from
 /// decompression bombs and absurd files. 60MP is far above a 4K photo (~8MP).
 const MAX_PIXELS: u64 = 60_000_000;
+const MAX_MEGAPIXELS: u64 = MAX_PIXELS / 1_000_000;
 
 #[derive(Serialize)]
 struct InspectResult {
@@ -46,6 +47,15 @@ fn is_image_path(path: &Path) -> bool {
 
 fn collect_recursive(path: &Path, out: &mut Vec<PathBuf>, images_only: bool) {
     if path.is_dir() {
+        // Never descend into generated output folders: re-adding a parent folder
+        // must not re-queue its old resized copies.
+        if path
+            .file_name()
+            .map(|n| n.to_string_lossy().eq_ignore_ascii_case("bytesize-output"))
+            .unwrap_or(false)
+        {
+            return;
+        }
         let mut entries: Vec<PathBuf> = match fs::read_dir(path) {
             Ok(rd) => rd.filter_map(|e| e.ok().map(|e| e.path())).collect(),
             Err(_) => Vec::new(),
@@ -76,9 +86,49 @@ fn probe_dimensions(path: &Path) -> Result<(u32, u32), String> {
     let reader = reader
         .with_guessed_format()
         .map_err(|e| e.to_string())?;
-    reader
-        .into_dimensions()
-        .map_err(|e| format!("Not a readable image ({e})"))
+    let mut decoder = reader
+        .into_decoder()
+        .map_err(|e| format!("Not a readable image ({e})"))?;
+    let (w, h) = decoder.dimensions();
+    let orientation = decoder
+        .orientation()
+        .unwrap_or(image::metadata::Orientation::NoTransforms);
+    Ok(oriented_dims(w, h, orientation))
+}
+
+/// Dimensions as displayed after EXIF orientation is applied (90-degree
+/// rotations swap width/height), so probes match what decoding produces.
+fn oriented_dims(w: u32, h: u32, orientation: image::metadata::Orientation) -> (u32, u32) {
+    use image::metadata::Orientation::*;
+    match orientation {
+        Rotate90 | Rotate270 | Rotate90FlipH | Rotate270FlipH => (h, w),
+        _ => (w, h),
+    }
+}
+
+/// Decode a file and apply its EXIF orientation, so phone photos come out
+/// upright instead of sideways.
+fn decode_oriented(path: &Path) -> Result<DynamicImage, String> {
+    let reader = ImageReader::open(path).map_err(|e| format!("Cannot open file: {e}"))?;
+    let reader = reader
+        .with_guessed_format()
+        .map_err(|e| format!("Cannot read file: {e}"))?;
+    let mut decoder = reader
+        .into_decoder()
+        .map_err(|e| format!("Not a readable image ({e})"))?;
+    let orientation = decoder
+        .orientation()
+        .unwrap_or(image::metadata::Orientation::NoTransforms);
+    let mut img = DynamicImage::from_decoder(decoder)
+        .map_err(|e| format!("Not a readable image ({e})"))?;
+    img.apply_orientation(orientation);
+    Ok(img)
+}
+
+/// Case/separator-insensitive key so Windows path collisions
+/// (`Photo.jpg` vs `photo.jpg`) dedupe correctly.
+fn norm_key(path: &Path) -> String {
+    path.to_string_lossy().replace('\\', "/").to_lowercase()
 }
 
 fn file_name(path: &Path) -> String {
@@ -95,7 +145,7 @@ fn inspect_one(path: PathBuf) -> InspectResult {
         Ok((width, height)) => {
             let error = if (width as u64) * (height as u64) > MAX_PIXELS {
                 Some(format!(
-                    "Image is over the {MAX_PIXELS} megapixel safety limit for v1"
+                    "Image is over the {MAX_MEGAPIXELS} megapixel safety limit for v1"
                 ))
             } else {
                 None
@@ -165,7 +215,9 @@ fn build_jobs(
         .map(|s| s.trim())
         .filter(|s| !s.is_empty())
         .map(PathBuf::from);
-    let mut used: HashSet<PathBuf> = HashSet::new();
+    let mut used: HashSet<String> = HashSet::new();
+    // Outputs must never land on a queued source file.
+    let input_keys: HashSet<String> = paths.iter().map(|p| norm_key(p)).collect();
     let mut jobs: Vec<Job> = Vec::new();
 
     for input in paths {
@@ -183,11 +235,11 @@ fn build_jobs(
             .unwrap_or_else(|| "image".to_string());
         let mut candidate = out_dir.join(format!("{stem}-{target_width}x{target_height}.{ext}"));
         let mut n = 2;
-        while used.contains(&candidate) {
+        while used.contains(&norm_key(&candidate)) || input_keys.contains(&norm_key(&candidate)) {
             candidate = out_dir.join(format!("{stem}-{target_width}x{target_height} ({n}).{ext}"));
             n += 1;
         }
-        used.insert(candidate.clone());
+        used.insert(norm_key(&candidate));
         jobs.push(Job {
             input: input.clone(),
             output: candidate,
@@ -258,11 +310,24 @@ fn cover_dims(orig_w: u32, orig_h: u32, target_w: u32, target_h: u32) -> (u32, u
     }
 }
 
+/// Composite onto white so transparent pixels turn white (not black) when a
+/// format without alpha (JPEG) drops the alpha channel.
+fn flatten_on_white(img: &DynamicImage) -> DynamicImage {
+    let rgba = img.to_rgba8();
+    let mut out = image::ImageBuffer::new(rgba.width(), rgba.height());
+    for (x, y, p) in rgba.enumerate_pixels() {
+        let a = p[3] as u32;
+        let blend = |c: u8| ((c as u32 * a + 255 * (255 - a) + 127) / 255) as u8;
+        out.put_pixel(x, y, image::Rgb([blend(p[0]), blend(p[1]), blend(p[2])]));
+    }
+    DynamicImage::ImageRgb8(out)
+}
+
 fn encode_image(img: &DynamicImage, format: ImageFormat, quality: u8) -> Result<Vec<u8>, String> {
     let mut cursor = Cursor::new(Vec::new());
     match format {
         ImageFormat::Jpeg => {
-            let rgb = img.to_rgb8();
+            let rgb = flatten_on_white(img);
             let mut encoder =
                 image::codecs::jpeg::JpegEncoder::new_with_quality(&mut cursor, quality);
             encoder
@@ -293,24 +358,18 @@ fn process_inner(
     if let Ok((pw, ph)) = probe_dimensions(&job.input) {
         if (pw as u64) * (ph as u64) > MAX_PIXELS {
             return Err(format!(
-                "Image is over the {MAX_PIXELS} megapixel safety limit for v1"
+                "Image is over the {MAX_MEGAPIXELS} megapixel safety limit for v1"
             ));
         }
     }
 
-    let reader = ImageReader::open(&job.input).map_err(|e| format!("Cannot open file: {e}"))?;
-    let reader = reader
-        .with_guessed_format()
-        .map_err(|e| format!("Cannot read file: {e}"))?;
-    let img = reader
-        .decode()
-        .map_err(|e| format!("Not a readable image ({e})"))?;
+    let img = decode_oriented(&job.input)?;
 
     let orig_w = img.width();
     let orig_h = img.height();
     if (orig_w as u64) * (orig_h as u64) > MAX_PIXELS {
         return Err(format!(
-            "Image is over the {MAX_PIXELS} megapixel safety limit for v1"
+            "Image is over the {MAX_MEGAPIXELS} megapixel safety limit for v1"
         ));
     }
 
@@ -342,7 +401,7 @@ fn process_inner(
             if job.format == ImageFormat::Jpeg {
                 let mut canvas =
                     image::ImageBuffer::from_pixel(target_w, target_h, image::Rgb([255u8, 255, 255]));
-                image::imageops::overlay(&mut canvas, &fitted.to_rgb8(), x.into(), y.into());
+                image::imageops::overlay(&mut canvas, &flatten_on_white(&fitted).to_rgb8(), x.into(), y.into());
                 (DynamicImage::ImageRgb8(canvas), target_w, target_h)
             } else {
                 let mut canvas =
@@ -368,7 +427,11 @@ fn process_inner(
     if let Some(parent) = job.output.parent() {
         fs::create_dir_all(parent).map_err(|e| format!("Cannot create output folder: {e}"))?;
     }
-    let temp = job.output.with_extension("tmp");
+    // Unique temp name per job: parallel workers writing same-stem outputs
+    // (`photo.jpg` and `photo.png` both -> `photo-100x100`) must not share a temp file.
+    static TEMP_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let seq = TEMP_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let temp = job.output.with_extension(format!("tmp{}-{seq}", std::process::id()));
     fs::write(&temp, &bytes).map_err(|e| format!("Cannot write output: {e}"))?;
     if job.output.exists() {
         let _ = fs::remove_file(&job.output);
@@ -454,9 +517,7 @@ fn thumbnail_inner(path: &str) -> Option<String> {
             return None;
         }
     }
-    let reader = ImageReader::open(Path::new(path)).ok()?;
-    let reader = reader.with_guessed_format().ok()?;
-    let img = reader.decode().ok()?;
+    let img = decode_oriented(Path::new(path)).ok()?;
     if (img.width() as u64) * (img.height() as u64) > MAX_PIXELS {
         return None;
     }
@@ -512,4 +573,112 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![inspect_images, resize_batch, thumbnail])
         .run(tauri::generate_context!())
         .expect("error while running ByteSize");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use image::metadata::Orientation;
+
+    #[test]
+    fn fit_dims_cases() {
+        assert_eq!(compute_dims(3840, 2160, 1200, 1200, true), (1200, 675));
+        assert_eq!(compute_dims(320, 200, 1200, 1200, true), (320, 200));
+        assert_eq!(compute_dims(320, 200, 1200, 1200, false), (1200, 750));
+    }
+
+    #[test]
+    fn cover_dims_cases() {
+        assert_eq!(cover_dims(3840, 2160, 600, 600), (1067, 600));
+        assert_eq!(cover_dims(335, 597, 600, 600), (600, 1070));
+    }
+
+    #[test]
+    fn format_fallbacks() {
+        // WebP is no longer an output format: a WebP source falls back to PNG,
+        // and an unrecognized requested format falls through to the source format.
+        assert_eq!(
+            parse_format("webp", Path::new("a.jpg")),
+            (ImageFormat::Jpeg, "jpg".to_string())
+        );
+        assert_eq!(
+            parse_format("original", Path::new("a.webp")),
+            (ImageFormat::Png, "png".to_string())
+        );
+        assert_eq!(
+            parse_format("original", Path::new("a.gif")),
+            (ImageFormat::Gif, "gif".to_string())
+        );
+        assert_eq!(
+            parse_format("jpeg", Path::new("a.png")),
+            (ImageFormat::Jpeg, "jpg".to_string())
+        );
+    }
+
+    #[test]
+    fn job_names_never_collide_or_overwrite_inputs() {
+        let inputs = vec![
+            PathBuf::from(r"C:\a\photo.jpg"),
+            PathBuf::from(r"C:\b\PHOTO.png"),
+            PathBuf::from(r"C:\out\photo-100x100.jpg"),
+        ];
+        let jobs = build_jobs(&inputs, 100, 100, "original", &Some("C:\\out".to_string()));
+        let keys: Vec<String> = jobs.iter().map(|j| norm_key(&j.output)).collect();
+        let unique: HashSet<&String> = keys.iter().collect();
+        assert_eq!(unique.len(), 3, "outputs must be distinct: {keys:?}");
+        let input_keys: HashSet<String> = inputs.iter().map(|p| norm_key(p)).collect();
+        assert!(
+            keys.iter().all(|k| !input_keys.contains(k)),
+            "no output may land on a queued source: {keys:?}"
+        );
+        // photo.jpg -> photo-100x100.jpg would hit the third input, so it must be suffixed.
+        assert!(keys[0].ends_with("photo-100x100 (2).jpg"), "got {}", keys[0]);
+    }
+
+    #[test]
+    fn flatten_transparent_becomes_white() {
+        let img = DynamicImage::ImageRgba8(image::ImageBuffer::from_pixel(
+            2,
+            1,
+            image::Rgba([255, 0, 0, 0]),
+        ));
+        let rgb = flatten_on_white(&img).to_rgb8();
+        assert_eq!(rgb.get_pixel(0, 0).0, [255, 255, 255]);
+        let opaque = DynamicImage::ImageRgba8(image::ImageBuffer::from_pixel(
+            1,
+            1,
+            image::Rgba([10, 20, 30, 255]),
+        ));
+        assert_eq!(flatten_on_white(&opaque).to_rgb8().get_pixel(0, 0).0, [10, 20, 30]);
+    }
+
+    #[test]
+    fn oriented_dims_swaps_only_for_rotations() {
+        assert_eq!(oriented_dims(400, 200, Orientation::Rotate90), (200, 400));
+        assert_eq!(oriented_dims(400, 200, Orientation::Rotate270FlipH), (200, 400));
+        assert_eq!(oriented_dims(400, 200, Orientation::NoTransforms), (400, 200));
+        assert_eq!(oriented_dims(400, 200, Orientation::FlipHorizontal), (400, 200));
+        assert_eq!(oriented_dims(400, 200, Orientation::Rotate180), (400, 200));
+    }
+
+    #[test]
+    fn folder_walk_skips_bytesize_output() {
+        let root = std::env::temp_dir().join(format!("bytesize-test-{}", std::process::id()));
+        let out_dir = root.join("bytesize-output");
+        fs::create_dir_all(&out_dir).unwrap();
+        fs::write(root.join("keep.jpg"), b"x").unwrap();
+        fs::write(out_dir.join("old.jpg"), b"x").unwrap();
+        let found = expand_paths(&[root.to_string_lossy().into_owned()]);
+        let _ = fs::remove_dir_all(&root);
+        assert_eq!(found.len(), 1, "expected only keep.jpg, got {found:?}");
+        assert!(found[0].ends_with("keep.jpg"));
+    }
+
+    #[test]
+    fn norm_key_ignores_case_and_separators() {
+        assert_eq!(
+            norm_key(Path::new(r"C:\A\Photo.JPG")),
+            norm_key(Path::new("c:/a/photo.jpg"))
+        );
+    }
 }

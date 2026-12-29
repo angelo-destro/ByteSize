@@ -57,6 +57,6 @@ If two outputs in the same batch would share a name, the later one receives a nu
 - **Bounded parallelism** — work runs on a small worker pool sized to the batch: one worker if any image exceeds 12 MP, up to two above 4 MP, and up to four otherwise.
 - **Safe writes** — resized images are encoded in memory, written to a temporary file, and renamed into place.
 - **Safety limit** — images over 60 megapixels are rejected in v1 to keep memory use in check.
-- **Format support** — reads JPEG, PNG, WebP, GIF, and BMP; exports JPEG or PNG, or each file's original format.
+- **Format support** — reads JPEG, PNG, WebP, GIF, and BMP; exports JPEG or PNG (GIF/BMP keep their format under Original, WebP photos export as PNG, and animated GIFs export as a still first frame).
 
 

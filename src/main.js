@@ -554,6 +554,7 @@ function queueItemHTML(item, i, current) {
   if (isNew) seenIds.add(item.id);
 
   const ext = (item.ext || extOf(item.name) || "img").toUpperCase().slice(0, 4);
+  const gifNote = fmt === "gif" ? " · first frame only" : "";
   const thumbState = item.thumbState || "idle";
   const thumb = item.thumb
     ? `<img src="${esc(item.thumb)}" alt="" loading="lazy" draggable="false" />`
@@ -582,7 +583,7 @@ function queueItemHTML(item, i, current) {
         subText = "Settings changed — resize again to refresh";
         subTone = "warn";
       } else {
-        subText = `${item.out.name} · ${delta >= 0 ? `saved ${p}%` : `grew ${p}%`}`;
+        subText = `${item.out.name} · ${delta >= 0 ? `saved ${p}%` : `grew ${p}%`}${gifNote}`;
         subTone = delta >= 0 ? "good" : "warn";
       }
     } else if (st === "working") {
@@ -591,7 +592,7 @@ function queueItemHTML(item, i, current) {
       subTone = "busy";
     } else {
       newText = `${est.w}×${est.h}`;
-      subText = `Ready · ${fmtDetail(fmt, s)}`;
+      subText = `Ready · ${fmtDetail(fmt, s)}${gifNote}`;
     }
   }
 
