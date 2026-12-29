@@ -99,25 +99,6 @@ body {
   color: var(--ink);
 }
 
-.brand-slash {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--faint);
-  margin: 0 1px;
-}
-
-.brand-mod {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: 500;
-  letter-spacing: 0.02em;
-  color: var(--accent);
-  padding: 3px 7px;
-  border-radius: 6px;
-  background: rgba(75, 227, 168, 0.08);
-  border: 1px solid rgba(75, 227, 168, 0.18);
-}
-
 .brand-ver {
   font-family: var(--font-mono);
   font-size: 9px;
@@ -1811,10 +1792,6 @@ body {
 @media (max-width: 1280px) {
   #app {
     grid-template-columns: 60px minmax(0, 1fr) 304px;
-  }
-  .brand-mod,
-  .brand-slash {
-    display: none;
   }
 }
 
