@@ -10,15 +10,15 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Tauri-2-24C8DB?style=flat-square&logo=tauri&logoColor=white" alt="Tauri 2" />
-  <img src="https://img.shields.io/badge/Rust-backend-000000?style=flat-square&logo=rust&logoColor=white" alt="Rust backend" />
-  <img src="https://img.shields.io/badge/Windows-desktop-0078D4?style=flat-square&logo=windows&logoColor=white" alt="Windows desktop" />
-  <img src="https://img.shields.io/badge/version-0.1.0-12A879?style=flat-square" alt="Version 0.1.0" />
+  <a href="https://tauri.app"><img src="https://img.shields.io/badge/Tauri-2-24C8DB?style=flat-square&logo=tauri&logoColor=white" alt="Tauri 2" /></a>
+  <a href="https://www.rust-lang.org"><img src="https://img.shields.io/badge/Rust-backend-000000?style=flat-square&logo=rust&logoColor=white" alt="Rust backend" /></a>
+  <a href="https://www.microsoft.com/en-us/windows"><img src="https://img.shields.io/badge/Windows-desktop-0078D4?style=flat-square&logo=windows&logoColor=white" alt="Windows desktop" /></a>
+  <a href="https://github.com/angelo-destro/ByteSize/releases"><img src="https://img.shields.io/badge/version-0.1.0-12A879?style=flat-square" alt="Version 0.1.0" /></a>
 </p>
 
 | Pine Darkroom (default) | Pine Daylight |
 | :---: | :---: |
-| ![ByteSize in the Pine Darkroom dark theme](docs/screenshots/pine-darkroom.png) | ![ByteSize in the Pine Daylight light theme](docs/screenshots/pine-daylight.png) |
+| ![ByteSize in the Pine Darkroom dark theme](branding/screenshots/pine-darkroom.png) | ![ByteSize in the Pine Daylight light theme](branding/screenshots/pine-daylight.png) |
 
 ## Overview
 
@@ -84,3 +84,4 @@ The ByteSize mark is **Evergreen Line**: an emerald-to-teal picture tile with a 
 | Master vector | `branding/evergreen-line-icon.svg` |
 | In-app logo and favicon | `src/assets/logo.svg` |
 | Platform icon set | `src-tauri/icons/` |
+| README screenshots | `branding/screenshots/` |
