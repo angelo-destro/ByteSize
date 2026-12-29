@@ -694,12 +694,15 @@ function setupPanelLayout() {
     layout.queueW = clampQueueWidth(dragStartW + (e.clientX - dragStartX));
     applyLayout();
   };
-  const onUp = () => {
+  const onUp = (e) => {
     splitter.removeEventListener("pointermove", onMove);
     splitter.removeEventListener("pointerup", onUp);
     splitter.removeEventListener("pointercancel", onUp);
     saveLayout();
-    splitter.focus({ preventScroll: true });
+    // Mouse/touch drags should not leave the grip highlighted afterwards:
+    // drop focus so green only shows while hovering or dragging. Keyboard
+    // users tabbing to the splitter keep their focus indicator.
+    if (e && e.pointerType !== "keyboard") splitter.blur();
   };
 
   splitter.addEventListener("pointerdown", (e) => {
