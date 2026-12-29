@@ -328,7 +328,7 @@ function setEmptyText(title, sub) {
   if (s) s.textContent = sub;
 }
 
-function fitPreviewCanvas(dims) {
+function fitPreviewCanvas(dims, capAtActual) {
   const stage = els.previewStage;
   if (!stage || !els.previewCanvas) return;
   const cs = getComputedStyle(stage);
@@ -337,7 +337,16 @@ function fitPreviewCanvas(dims) {
   if (availW <= 0 || availH <= 0) return;
   const w = dims && dims[0] > 0 ? dims[0] : 3;
   const h = dims && dims[1] > 0 ? dims[1] : 2;
-  const scale = Math.min(availW / w, availH / h);
+  let scale = Math.min(availW / w, availH / h);
+  if (capAtActual) {
+    // Never display the image larger than its actual pixels: cap at the
+    // output size (dims) and at the thumbnail's natural size when loaded.
+    // Upscaling past either point only blurs.
+    scale = Math.min(scale, 1);
+    const nw = els.previewImg ? els.previewImg.naturalWidth : 0;
+    const nh = els.previewImg ? els.previewImg.naturalHeight : 0;
+    if (nw > 0 && nh > 0) scale = Math.min(scale, nw / w, nh / h);
+  }
   els.previewCanvas.style.width = Math.max(1, Math.floor(w * scale)) + "px";
   els.previewCanvas.style.height = Math.max(1, Math.floor(h * scale)) + "px";
   els.previewCanvas.style.setProperty("--ar", String(w / h));
@@ -370,7 +379,7 @@ function refreshPreview() {
     els.previewImg.removeAttribute("src");
     setEmptyText("Loading preview…", "Preparing a reduced-size copy of " + item.name + ".");
   }
-  fitPreviewCanvas(p || [item.width || 3, item.height || 2]);
+  fitPreviewCanvas(p || [item.width || 3, item.height || 2], true);
 }
 
 function syncPreview() {
@@ -762,6 +771,11 @@ function init() {
   });
   syncModeHint();
   els.previewExpand.addEventListener("click", () => togglePreviewFocus());
+  // Refit once the thumbnail loads so its natural size can cap the display.
+  els.previewImg.addEventListener("load", () => {
+    if (!previewItem) return;
+    fitPreviewCanvas(previewDims(previewItem) || [previewItem.width || 3, previewItem.height || 2], true);
+  });
   setupPanelLayout();
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && els.mainCol.classList.contains("focus-preview")) togglePreviewFocus(false);

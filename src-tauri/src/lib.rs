@@ -417,8 +417,9 @@ fn base64_encode(data: &[u8]) -> String {
     out
 }
 
-/// Small JPEG preview of a single image for the queue thumbnails and the
-/// preview dialog. Returns None for unreadable or over-limit files.
+/// JPEG preview of a single image for the queue thumbnails and the preview
+/// panel. Sized up to 1200px so the panel can show results at their actual
+/// pixel size without upscaling. Returns None for unreadable/over-limit files.
 #[tauri::command]
 fn thumbnail(path: String) -> Option<String> {
     let reader = ImageReader::open(Path::new(&path)).ok()?;
@@ -427,7 +428,7 @@ fn thumbnail(path: String) -> Option<String> {
     if (img.width() as u64) * (img.height() as u64) > MAX_PIXELS {
         return None;
     }
-    let thumb = img.thumbnail(480, 480);
+    let thumb = img.thumbnail(1200, 1200);
     let bytes = encode_image(&thumb, ImageFormat::Jpeg, 82).ok()?;
     Some(format!("data:image/jpeg;base64,{}", base64_encode(&bytes)))
 }
