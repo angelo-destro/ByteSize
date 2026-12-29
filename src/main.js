@@ -44,6 +44,7 @@ const els = {
   sumSaved: $("sumSaved"),
   themeToggle: $("themeToggle"),
   themeLabel: $("themeLabel"),
+  versionBadge: $("versionBadge"),
   winMin: $("winMin"),
   winMax: $("winMax"),
   winClose: $("winClose")
@@ -413,6 +414,19 @@ function setupWindowControls() {
   syncMaximized();
 }
 
+// Show the real app version next to the name when the Tauri app API is
+// available; the static "v0.1.0" in the HTML is the fallback (plain browser).
+async function syncAppVersion() {
+  if (!els.versionBadge) return;
+  try {
+    const app = window.__TAURI__ && window.__TAURI__.app;
+    if (app && typeof app.getVersion === "function") {
+      const v = await app.getVersion();
+      if (v) els.versionBadge.textContent = "v" + v;
+    }
+  } catch (err) {}
+}
+
 function setupTheme() {
   const root = document.documentElement;
 
@@ -478,6 +492,7 @@ function init() {
   appWindow = getAppWindow();
 
   setupTheme();
+  syncAppVersion();
   setupWindowControls();
   setupDragDrop();
 
