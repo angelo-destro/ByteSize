@@ -654,7 +654,6 @@ button:focus-visible {
 
 .dims:has(.dimlock[aria-pressed="true"]) .dim input {
   border-color: var(--mint);
-  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 .dimlock:hover {
