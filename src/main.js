@@ -1172,9 +1172,14 @@ async function runUpdateCheck() {
         els.updateNotes.textContent = info.notes;
         els.updateNotesRow.hidden = false;
       }
-      setUpdateStatus("A newer version is ready to install.", "");
+      setUpdateStatus(
+        state.resizing
+          ? "Update ready — finish the current batch first, then reopen this dialog to install."
+          : "A newer version is ready to install.",
+        ""
+      );
       els.updateInstallBtn.hidden = false;
-      els.updateInstallBtn.disabled = false;
+      els.updateInstallBtn.disabled = state.resizing;
     }
   } catch (err) {
     if (updateOpen) setUpdateStatus(`Couldn't check for updates: ${(err && err.message) || err}`, "error");
@@ -1185,15 +1190,19 @@ async function runUpdateCheck() {
 
 async function installPendingUpdate() {
   if (updateBusy) return;
+  if (state.resizing) {
+    setUpdateStatus("Finish the current batch before installing an update.", "error");
+    return;
+  }
   updateBusy = true;
   els.updateInstallBtn.disabled = true;
-  setUpdateStatus("Downloading and installing…", "busy");
+  setUpdateStatus("Installing will close ByteSize — downloading update…", "busy");
   try {
     const version = await invoke("install_update");
     if (!updateOpen) return;
     els.updateInstallBtn.hidden = true;
     els.updateLatest.textContent = "v" + version;
-    setUpdateStatus(`Updated to v${version} — restart ByteSize to finish`, "ok");
+    setUpdateStatus(`Updated to v${version} — ByteSize is closing to finish the update.`, "ok");
   } catch (err) {
     if (!updateOpen) return;
     els.updateInstallBtn.disabled = false;
@@ -1791,7 +1800,7 @@ function onGlobalKeydown(e) {
   }
   if (mod && e.key === "Enter") {
     e.preventDefault();
-    if (!modalOpen && !paletteOpen) resizeAll();
+    if (!modalOpen && !paletteOpen && !updateOpen) resizeAll();
     return;
   }
   if (mod && key === "k") {

@@ -649,17 +649,6 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .setup(|app| {
-            // Silently check for (and install) updates in the background on
-            // startup. Failures are ignored: offline, or no release published yet.
-            let handle = app.handle().clone();
-            tauri::async_runtime::spawn(async move {
-                if let Ok(Some(update)) = fetch_update(&handle).await {
-                    let _ = update.download_and_install(|_, _| {}, || {}).await;
-                }
-            });
-            Ok(())
-        })
         .invoke_handler(tauri::generate_handler![
             inspect_images,
             resize_batch,
