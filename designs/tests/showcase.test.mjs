@@ -9,6 +9,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { DESIGNS } from "../shared/registry.js";
+import { createEngine } from "../shared/core.js";
 import { startServer } from "../server.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -25,8 +26,13 @@ const actionAttrs = (src) => new Set([...src.matchAll(/data-action="([a-zA-Z]+)"
 const bindAttrs = (src) => new Set([...src.matchAll(/data-bind="([a-zA-Z]+)"/g)].map((m) => m[1]));
 
 /* Every concept must expose these controls (or helper calls that render them). */
-const REQUIRED_ACTIONS = ["add", "help", "samples", "resize", "compare", "lock", "zip", "downloadSelected"];
+const REQUIRED_ACTIONS = ["add", "help", "samples", "resize", "lock", "zip"];
 const REQUIRED_BINDS = ["width", "height", "naming", "suffix", "quality", "noUpscale", "targetOn", "targetKb"];
+/* Actions deliberately dropped from individual concepts at review time. */
+const REMOVED_ACTIONS = {
+  "evergreen-studio": ["compare"],
+  "command-deck": ["compare", "downloadSelected"],
+};
 
 describe("concept registry", () => {
   test("lists exactly 10 unique, sequential concepts", () => {
@@ -95,6 +101,9 @@ describe("design folders and source files", () => {
 
       const actions = actionAttrs(js);
       for (const act of REQUIRED_ACTIONS) assert.ok(actions.has(act), `exposes data-action="${act}"`);
+      for (const act of REMOVED_ACTIONS[d.id] || []) {
+        assert.ok(!actions.has(act), `does not expose data-action="${act}"`);
+      }
       assert.ok(
         actions.has("clear") || actions.has("clearDone"),
         "exposes a clear or clearDone action"
@@ -111,6 +120,69 @@ describe("design folders and source files", () => {
       assert.match(js, /data-zoom="100"/, "exposes 1:1 zoom");
     });
   }
+
+  test("Command Deck keeps the dropdown preset picker, custom presets and hidden Ctrl+K palette", async () => {
+    const js = await read("03-command-deck/design.js");
+    const css = await read("03-command-deck/style.css");
+    assert.doesNotMatch(js, /class="pal-btn"/, "top palette trigger removed");
+    assert.doesNotMatch(js, /class="top-center"/, "top center slot removed");
+    assert.doesNotMatch(js, /quick-presets/, "quick preset chips removed");
+    assert.doesNotMatch(css, /\.pal-btn|\.quick-presets|\.tool-dl/, "stale trigger, chip and download-tool styles removed");
+    assert.match(js, /<span class="mono-lbl">Preset<\/span>/, "Target section renamed to Preset");
+    assert.match(js, /data-action="newPreset"/, "exposes a New preset action");
+    assert.match(js, /data-action="deletePreset"/, "exposes a Delete preset action");
+    assert.match(js, /deck-preset-modal/, "has a custom preset modal");
+    assert.match(js, /addCustomPreset/, "creates presets through the engine");
+    assert.match(js, /onCtrlK/, "keeps the hidden Ctrl+K palette");
+    assert.doesNotMatch(js, /Show before \/ after compare|compare: !/, "no compare command remains");
+  });
+
+  test("Evergreen Studio drops compare and keeps a green glow on an empty graphite stage", async () => {
+    const js = await read("01-evergreen-studio/design.js");
+    const css = await read("01-evergreen-studio/style.css");
+    assert.doesNotMatch(js, /data-action="compare"/, "compare button removed");
+    assert.doesNotMatch(js, /e\.key\.toLowerCase\(\) === "c"/, "C compare shortcut removed");
+    assert.doesNotMatch(js, /hooks:\s*\{/, "no compare key hook remains");
+    assert.match(css, /--bg:\s*#0a0d10/, "graphite app background");
+    assert.doesNotMatch(css, /#090e0b|#0c1210|#101815|rgba\(12, 18, 16|rgba\(28, 138, 108/, "old green-tinted surfaces gone");
+    assert.match(css, /\.stage-empty::before[\s\S]*radial-gradient\(closest-side, rgba\(43, 211, 161/, "empty-state glow kept in green");
+  });
+
+  test("custom presets validate and persist through the shared engine", () => {
+    const store = new Map();
+    const prev = globalThis.localStorage;
+    globalThis.localStorage = {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v)),
+      removeItem: (k) => store.delete(k),
+    };
+    try {
+      const engine = createEngine();
+      const reasons = [];
+      engine.subscribe((r) => reasons.push(r));
+      const res = engine.addCustomPreset({ label: "Blog Cover", w: "1600", h: "800" });
+      assert.equal(res.ok, true);
+      assert.equal(res.preset.w, 1600);
+      assert.equal(res.preset.h, 800);
+      assert.equal(engine.state.customPresets.length, 1);
+      assert.ok(reasons.includes("presets"), "adding emits a presets change");
+      assert.match(store.get("bytesize.designs.customPresets.v1"), /Blog Cover/);
+
+      const reloaded = createEngine();
+      assert.equal(reloaded.state.customPresets[0].label, "Blog Cover");
+      assert.equal(reloaded.addCustomPreset({ label: "Blog Cover", w: 100, h: 100 }).ok, false, "duplicate name rejected");
+      assert.equal(reloaded.addCustomPreset({ label: "Other", w: 1600, h: 800 }).ok, false, "duplicate dimensions rejected");
+      assert.equal(reloaded.addCustomPreset({ label: "Empty", w: "", h: 800 }).ok, false, "blank width rejected");
+      assert.equal(reloaded.addCustomPreset({ label: "Too small", w: 0, h: 10 }).ok, false, "zero rejected");
+      assert.equal(reloaded.addCustomPreset({ label: "", w: 100, h: 100 }).ok, false, "blank name rejected");
+      assert.equal(reloaded.removeCustomPreset(res.preset.id), true);
+      assert.equal(reloaded.state.customPresets.length, 0);
+      assert.equal(createEngine().state.customPresets.length, 0, "removal persists");
+    } finally {
+      if (prev === undefined) delete globalThis.localStorage;
+      else globalThis.localStorage = prev;
+    }
+  });
 
   test("gallery, review shell and 404 page are present and wired together", async () => {
     const index = await read("index.html");

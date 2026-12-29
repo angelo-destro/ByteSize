@@ -4,11 +4,13 @@
    no-upscale, target file size, naming, ZIP export) so every design is a
    living, clickable prototype rather than a static mock-up. */
 
-import { clamp } from "./icons.js";
+import { clamp, PRESETS } from "./icons.js";
 import { SAMPLES, generateSample } from "./samples.js";
 
 const SETTINGS_KEY = "bytesize.designs.settings.v1";
 const LOCK_KEY = "bytesize.designs.aspectLock.v1";
+const PRESETS_KEY = "bytesize.designs.customPresets.v1";
+const MAX_CUSTOM_PRESETS = 24;
 const MAX_PIXELS = 60_000_000;
 const MAX_OUTPUT_PIXELS = 40_000_000;
 
@@ -219,6 +221,38 @@ function persistSettings(s) {
   } catch (err) {}
 }
 
+function cleanPresetName(v) {
+  return String(v ?? "").replace(/\s+/g, " ").trim().slice(0, 32);
+}
+
+function loadCustomPresets() {
+  const out = [];
+  try {
+    const raw = JSON.parse(localStorage.getItem(PRESETS_KEY) || "[]");
+    if (!Array.isArray(raw)) return out;
+    for (const p of raw) {
+      if (!p || typeof p !== "object") continue;
+      const label = cleanPresetName(p.label);
+      const w = Math.round(Number(p.w));
+      const h = Math.round(Number(p.h));
+      if (!label || !Number.isFinite(w) || !Number.isFinite(h)) continue;
+      if (w < 1 || w > 10000 || h < 1 || h > 10000) continue;
+      if (typeof p.id !== "string" || !/^cp-[a-z0-9-]+$/.test(p.id)) continue;
+      if (PRESETS.some((bp) => bp.label.toLowerCase() === label.toLowerCase() || (bp.w === w && bp.h === h))) continue;
+      if (out.some((o) => o.id === p.id || o.label.toLowerCase() === label.toLowerCase() || (o.w === w && o.h === h))) continue;
+      out.push({ id: p.id, group: "My presets", label, short: label, w, h, custom: true });
+      if (out.length >= MAX_CUSTOM_PRESETS) break;
+    }
+  } catch (err) {}
+  return out;
+}
+
+function persistCustomPresets(list) {
+  try {
+    localStorage.setItem(PRESETS_KEY, JSON.stringify(list.map(({ id, label, w, h }) => ({ id, label, w, h }))));
+  } catch (err) {}
+}
+
 function canvasToBlob(canvas, type, quality) {
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Encoding failed for " + type))), type, quality);
@@ -248,6 +282,7 @@ export function createEngine() {
   const state = {
     items: [],
     settings: loadSettings(),
+    customPresets: loadCustomPresets(),
     resizing: false,
     samplesBusy: false,
     progress: { index: 0, total: 0, activeId: null },
@@ -366,6 +401,46 @@ export function createEngine() {
     Object.assign(s, patch);
     persistSettings(s);
     emit("settings", { preset: preset.id });
+  }
+
+  function addCustomPreset(input) {
+    const name = cleanPresetName(input && input.label);
+    if (!name) return { ok: false, field: "label", error: "Give the preset a name." };
+    const parseDim = (v) => (v === "" || v == null || String(v).trim() === "" ? NaN : Math.round(Number(v)));
+    const w = parseDim(input && input.w);
+    const h = parseDim(input && input.h);
+    if (!Number.isFinite(w) || !Number.isFinite(h)) {
+      return { ok: false, field: "dims", error: "Enter a width and a height in pixels." };
+    }
+    if (w < 1 || h < 1 || w > 10000 || h > 10000) {
+      return { ok: false, field: "dims", error: "Width and height must be between 1 and 10,000 px." };
+    }
+    const all = [...PRESETS, ...state.customPresets];
+    const sameName = all.find((p) => p.label.toLowerCase() === name.toLowerCase());
+    if (sameName) return { ok: false, field: "label", error: `A preset named “${sameName.label}” already exists.` };
+    const sameDims = all.find((p) => p.w === w && p.h === h);
+    if (sameDims) return { ok: false, field: "dims", error: `Those dimensions already match “${sameDims.label}”.` };
+    if (state.customPresets.length >= MAX_CUSTOM_PRESETS) {
+      return { ok: false, field: "label", error: `You can keep up to ${MAX_CUSTOM_PRESETS} custom presets. Remove one first.` };
+    }
+    let id;
+    do {
+      id = `cp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    } while (all.some((p) => p.id === id));
+    const preset = { id, group: "My presets", label: name, short: name, w, h, custom: true };
+    state.customPresets.push(preset);
+    persistCustomPresets(state.customPresets);
+    emit("presets", { added: preset });
+    return { ok: true, preset };
+  }
+
+  function removeCustomPreset(id) {
+    const idx = state.customPresets.findIndex((p) => p.id === id);
+    if (idx < 0) return false;
+    const [preset] = state.customPresets.splice(idx, 1);
+    persistCustomPresets(state.customPresets);
+    emit("presets", { removed: preset });
+    return true;
   }
 
   function setView(patch) {
@@ -836,6 +911,8 @@ export function createEngine() {
     toggleLock,
     resetSettings,
     applyPreset,
+    addCustomPreset,
+    removeCustomPreset,
     setView,
     isStale,
     previewURL,

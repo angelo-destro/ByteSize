@@ -20,8 +20,8 @@ function fmtDetail(fmt, s) {
   return `${fmt.toUpperCase()} · ${s.quality}%`;
 }
 
-function presetById(id) {
-  return PRESETS.find((p) => p.id === id);
+function presetById(id, custom = []) {
+  return PRESETS.find((p) => p.id === id) || custom.find((p) => p.id === id);
 }
 
 /* --------------------------------------------------------------- helpers -- */
@@ -56,11 +56,18 @@ function presetChipsHTML({ ids, cls = "", showDims = false, group = false } = {}
     .join("");
 }
 
-function presetSelectHTML(cls = "") {
+function presetOptionsHTML(custom = []) {
   const groups = [...new Set(PRESETS.map((p) => p.group))];
-  return `<select class="${cls}" data-bind="presetSelect" aria-label="Size preset"><option value="">Custom size</option>${groups
+  const customGroup = custom.length
+    ? `<optgroup label="My presets">${custom.map((p) => `<option value="${esc(p.id)}">${esc(p.label)} — ${p.w}×${p.h}</option>`).join("")}</optgroup>`
+    : "";
+  return `<option value="">Custom size</option>${customGroup}${groups
     .map((g) => `<optgroup label="${g}">${PRESETS.filter((p) => p.group === g).map((p) => `<option value="${p.id}">${esc(p.label)} — ${p.w}×${p.h}</option>`).join("")}</optgroup>`)
-    .join("")}</select>`;
+    .join("")}`;
+}
+
+function presetSelectHTML(cls = "", custom = []) {
+  return `<select class="${cls}" data-bind="presetSelect" aria-label="Size preset">${presetOptionsHTML(custom)}</select>`;
 }
 
 function modeSegHTML({ icons = false, short = false, cls = "" } = {}) {
@@ -162,7 +169,7 @@ export function mount(root, design) {
     formatChips: formatChipsHTML,
     formatSelect: formatSelectHTML,
     presetChips: presetChipsHTML,
-    presetSelect: presetSelectHTML,
+    presetSelect: (cls = "") => presetSelectHTML(cls, state.customPresets),
     stats: statsHTML,
     modeIcon: (m) => icon(MODE_ICON[m] || "fit", 16),
   };
@@ -320,8 +327,13 @@ export function mount(root, design) {
       }
     });
 
+    const presetSig = state.customPresets.map((p) => `${p.id}:${p.label}:${p.w}:${p.h}`).join("|");
     qa("select[data-bind='presetSelect']").forEach((sel) => {
-      const match = PRESETS.find((p) => p.w === s.width && p.h === s.height);
+      if (sel.dataset.presetSig !== presetSig) {
+        sel.innerHTML = presetOptionsHTML(state.customPresets);
+        sel.dataset.presetSig = presetSig;
+      }
+      const match = [...PRESETS, ...state.customPresets].find((p) => p.w === s.width && p.h === s.height);
       sel.value = match ? match.id : "";
     });
 
@@ -346,7 +358,7 @@ export function mount(root, design) {
     });
 
     qa("button[data-preset]").forEach((btn) => {
-      const p = presetById(btn.dataset.preset);
+      const p = presetById(btn.dataset.preset, state.customPresets);
       if (!p) return;
       const active = s.width === p.w && s.height === p.h;
       btn.classList.toggle("is-active", active);
@@ -527,7 +539,7 @@ export function mount(root, design) {
       formatLabel: FORMAT_LABEL[s.format],
       formatDetail: s.format === "original" ? "Original format" : fmtDetail(s.format, s),
       presetLabel: (() => {
-        const m = PRESETS.find((p) => p.w === s.width && p.h === s.height);
+        const m = [...PRESETS, ...state.customPresets].find((p) => p.w === s.width && p.h === s.height);
         return m ? m.label : "Custom size";
       })(),
       lockState: state.aspectLock ? "Locked" : "Unlocked",
@@ -726,7 +738,7 @@ export function mount(root, design) {
     const has = (...names) => names.some((n) => reasons.has(n));
     const queueDirty = has("items", "thumb", "item", "settings", "view", "done", "resizing", "state");
     const stageDirty = reasons.size > 0 && has("items", "thumb", "item", "settings", "view", "done", "resizing", "lock");
-    const controlsDirty = has("items", "settings", "view", "done", "resizing", "lock", "state", "item", "status");
+    const controlsDirty = has("items", "settings", "view", "done", "resizing", "lock", "state", "item", "status", "presets");
 
     if (controlsDirty) syncControls();
     if (queueDirty) renderQueue();
@@ -801,7 +813,7 @@ export function mount(root, design) {
     }
     const presetBtn = target.closest("button[data-preset]");
     if (presetBtn) {
-      const p = presetById(presetBtn.dataset.preset);
+      const p = presetById(presetBtn.dataset.preset, state.customPresets);
       if (p) engine.applyPreset(p);
       return;
     }
@@ -940,7 +952,7 @@ export function mount(root, design) {
     } else if (key === "format") {
       engine.setSetting("format", t.value);
     } else if (key === "presetSelect") {
-      const p = presetById(t.value);
+      const p = presetById(t.value, state.customPresets);
       if (p) engine.applyPreset(p);
     } else if (key === "naming") {
       engine.setSetting("naming", t.value);

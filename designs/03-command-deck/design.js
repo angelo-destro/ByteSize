@@ -1,4 +1,4 @@
-/* 03 · Command Deck — graphite keyboard-first console with a ⌘K command palette. */
+/* 03 · Command Deck — graphite keyboard-first console with custom presets and a ⌘K command palette. */
 
 import { mount } from "../shared/ui.js";
 import { icon, PRESETS, FORMATS, MODES } from "../shared/icons.js";
@@ -24,6 +24,46 @@ const PALETTE_HTML = `
     </div>
   </div>`;
 
+const PRESET_MODAL_HTML = `
+  <div class="deck-preset-modal" id="deck-preset-modal" hidden>
+    <div class="pm-backdrop" data-pm-close></div>
+    <div class="pm-card" role="dialog" aria-modal="true" aria-labelledby="pm-title">
+      <div class="pm-head">
+        <span class="pm-ic">${icon("hash", 18)}</span>
+        <div class="pm-titles">
+          <b id="pm-title">New preset</b>
+          <span>Add a reusable canvas size to the dropdown.</span>
+        </div>
+        <button type="button" class="pm-x" data-pm-close aria-label="Close">${icon("x", 17)}</button>
+      </div>
+      <form class="pm-form" id="pm-form" novalidate>
+        <label class="pm-field">
+          <span class="pm-lbl">Preset name</span>
+          <span class="pm-inp"><input id="pm-name" type="text" maxlength="32" placeholder="e.g. Blog cover" autocomplete="off" spellcheck="false" /></span>
+        </label>
+        <div class="pm-dims">
+          <label class="pm-field">
+            <span class="pm-lbl">Width</span>
+            <span class="pm-inp"><span class="pm-tag">W</span><input id="pm-w" type="number" min="1" max="10000" inputmode="numeric" /></span>
+          </label>
+          <span class="pm-times" aria-hidden="true">×</span>
+          <label class="pm-field">
+            <span class="pm-lbl">Height</span>
+            <span class="pm-inp"><span class="pm-tag">H</span><input id="pm-h" type="number" min="1" max="10000" inputmode="numeric" /></span>
+          </label>
+        </div>
+        <p class="pm-error" id="pm-error" role="alert" hidden></p>
+        <div class="pm-foot">
+          <span class="pm-hint">Kept in this browser.</span>
+          <div class="pm-actions">
+            <button type="button" class="pm-cancel" data-pm-close>Cancel</button>
+            <button type="submit" class="pm-save">${icon("check", 15)}<span>Save preset</span></button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>`;
+
 function buildCommands(ctx) {
   const { engine, state } = ctx;
   const s = state.settings;
@@ -33,12 +73,12 @@ function buildCommands(ctx) {
     { group: "Actions", label: "Add images…", hint: "from disk", icon: "image-plus", kbd: "Ctrl O", run: () => ctx.openPicker(), keys: "open pick browse file upload" },
     { group: "Actions", label: "Add a folder…", icon: "folder-open", run: () => ctx.openFolderPicker(), keys: "open import directory batch" },
     { group: "Actions", label: "Try sample photos", hint: "8 demo images", icon: "sparkles", run: () => engine.addSamples(), keys: "demo example sample load" },
+    { group: "Actions", label: "New preset…", hint: "save a custom size", icon: "plus", run: () => ctx.openPresetModal?.(), keys: "preset size custom add new create dimensions" },
     { group: "Actions", label: "Download all as ZIP", hint: state.items.some((it) => it.status === "done") ? "batch archive" : "resize first", icon: "archive", run: () => engine.downloadAllZip(), keys: "save export archive zip" },
     { group: "Actions", label: "Save results to folder…", icon: "folder-down", run: () => engine.exportToFolder(), keys: "export directory write disk" },
     { group: "Actions", label: "Clear queue", icon: "trash", run: () => { if (!state.resizing) engine.clear(); }, keys: "remove reset empty delete all" },
     { group: "Actions", label: "Open keyboard shortcuts", icon: "keyboard", kbd: "?", run: () => ctx.openHelp(), keys: "help keys cheat sheet" },
-    { group: "View", label: state.view.compare ? "Hide before / after compare" : "Show before / after compare", icon: "columns-2", kbd: "C", run: () => engine.setView({ compare: !state.view.compare }), keys: "split slider compare diff" },
-    { group: "View", label: state.view.zoom === "100" ? "Zoom preview to fit" : "Zoom preview to 100%", icon: state.view.zoom === "100" ? "zoom-out" : "zoom-in", run: () => engine.setView({ zoom: state.view.zoom === "100" ? "fit" : "100" }), keys: "zoom actual pixels scale" },
+    { group: "Preview", label: state.view.zoom === "100" ? "Zoom preview to fit" : "Zoom preview to 100%", icon: state.view.zoom === "100" ? "zoom-out" : "zoom-in", run: () => engine.setView({ zoom: state.view.zoom === "100" ? "fit" : "100" }), keys: "zoom actual pixels scale" },
   ];
   for (const m of MODES) {
     list.push({ group: "Mode", label: `Mode: ${m.label}`, hint: m.id === s.mode ? "current" : m.hint, icon: MODE_ICON[m.id], run: () => engine.setSetting("mode", m.id), keys: `mode ${m.id} crop fit pad ${m.short}` });
@@ -46,8 +86,8 @@ function buildCommands(ctx) {
   for (const f of FORMATS) {
     list.push({ group: "Format", label: `Format: ${f.label}`, hint: f.id === s.format ? "current" : f.hint, icon: "file-image", run: () => engine.setSetting("format", f.id), keys: `format ${f.id} output encode ${f.label}` });
   }
-  for (const p of PRESETS) {
-    list.push({ group: "Presets", label: `Preset: ${p.label}`, hint: `${p.w}×${p.h}`, icon: "hash", run: () => engine.applyPreset(p), keys: `preset size ${p.id} ${p.short} ${p.w} ${p.h} ${p.group}` });
+  for (const p of [...PRESETS, ...state.customPresets]) {
+    list.push({ group: "Presets", label: `Preset: ${p.label}`, hint: `${p.w}×${p.h}${p.custom ? " · custom" : ""}`, icon: "hash", run: () => engine.applyPreset(p), keys: `preset size ${p.id} ${p.short} ${p.w} ${p.h} ${p.custom ? "custom mine" : p.group}` });
   }
   return list;
 }
@@ -64,14 +104,6 @@ export const config = {
           <span class="brand-name">ByteSize</span>
           <span class="brand-slash">/</span>
           <span class="brand-mod">command deck</span>
-        </div>
-
-        <div class="top-center">
-          <button type="button" class="pal-btn" data-action="palette" aria-label="Open command palette">
-            ${h.icon("search", 15)}
-            <span class="pal-placeholder">Jump to a preset or command…</span>
-            <kbd class="kbd">Ctrl</kbd><kbd class="kbd">K</kbd>
-          </button>
         </div>
 
         <div class="top-acts">
@@ -100,12 +132,10 @@ export const config = {
             <span class="ch-meta"><span data-count="selFlowShort">—</span></span>
           </div>
           <div class="ch-tools">
-            <button type="button" class="tool-btn" data-action="compare" title="Before / after split (C)">${h.icon("columns-2", 15)}<span>Compare</span></button>
             <div class="zoom-seg" role="group" aria-label="Preview zoom">
               <button type="button" data-zoom="fit" class="is-active">Fit</button>
               <button type="button" data-zoom="100">100%</button>
             </div>
-            <button type="button" class="tool-btn tool-dl" data-action="downloadSelected" title="Download the selected result">${h.icon("download", 15)}<span>Download</span></button>
           </div>
         </div>
 
@@ -133,11 +163,14 @@ export const config = {
 
         <div class="settings-scroll">
           <section class="sect">
-            <div class="sect-head"><span class="mono-lbl">Target</span><span class="sect-hint" data-count="lockState">Unlocked</span></div>
-            <div class="quick-presets">${h.presetChips({ ids: ["ig-post", "yt-thumb", "og", "fhd"] })}</div>
+            <div class="sect-head"><span class="mono-lbl">Preset</span><span class="sect-hint" data-count="lockState">Unlocked</span></div>
             <div class="inp sel-inp">
               ${h.presetSelect()}
               <span class="cv">${h.icon("chev-down", 15)}</span>
+            </div>
+            <div class="preset-acts">
+              <button type="button" class="preset-new" data-action="newPreset" title="Create a preset and add it to the dropdown">${h.icon("plus", 13)}<span>New preset</span></button>
+              <button type="button" class="preset-del" data-action="deletePreset" title="Delete this custom preset" aria-label="Delete this custom preset" hidden>${h.icon("trash", 13)}</button>
             </div>
             <div class="dims">
               <div class="inp"><span class="dimtag">W</span><input type="number" data-bind="width" min="1" max="10000" inputmode="numeric" aria-label="Width in pixels" /></div>
@@ -203,11 +236,27 @@ export const config = {
   },
 
   hooks: {
+    onRender(ctx) {
+      const btn = ctx.root.querySelector('[data-action="deletePreset"]');
+      if (!btn) return;
+      const s = ctx.state.settings;
+      const cur = ctx.state.customPresets.find((p) => p.w === s.width && p.h === s.height);
+      btn.hidden = !cur;
+      if (cur) {
+        btn.dataset.presetId = cur.id;
+        btn.title = `Delete custom preset “${cur.label}”`;
+        btn.setAttribute("aria-label", `Delete custom preset ${cur.label}`);
+      } else {
+        delete btn.dataset.presetId;
+      }
+    },
+
     onMount(ctx) {
       const wrap = document.createElement("div");
-      wrap.innerHTML = PALETTE_HTML;
-      const pal = wrap.firstElementChild;
-      document.body.appendChild(pal);
+      wrap.innerHTML = PALETTE_HTML + PRESET_MODAL_HTML;
+      const pal = wrap.querySelector("#deck-palette");
+      const modal = wrap.querySelector("#deck-preset-modal");
+      document.body.append(pal, modal);
       const input = pal.querySelector("#dp-input");
       const listEl = pal.querySelector("#dp-list");
 
@@ -346,9 +395,97 @@ export const config = {
 
       ctx.openPalette = openPalette;
       ctx.closePalette = closePalette;
+
+      /* ----- new preset modal ----- */
+
+      const form = modal.querySelector("#pm-form");
+      const nameInput = modal.querySelector("#pm-name");
+      const wInput = modal.querySelector("#pm-w");
+      const hInput = modal.querySelector("#pm-h");
+      const errEl = modal.querySelector("#pm-error");
+      let modalOpen = false;
+      let modalCloseTimer = 0;
+      let modalReturnFocus = null;
+
+      function setPresetError(msg, field) {
+        errEl.textContent = msg || "";
+        errEl.hidden = !msg;
+        nameInput.closest(".pm-inp").classList.toggle("is-invalid", !!msg && field === "label");
+        wInput.closest(".pm-inp").classList.toggle("is-invalid", !!msg && field === "dims");
+        hInput.closest(".pm-inp").classList.toggle("is-invalid", !!msg && field === "dims");
+        if (!msg) return;
+        if (field === "label") nameInput.focus({ preventScroll: true });
+        else if (field === "dims") {
+          const target = String(wInput.value).trim() === "" ? wInput : String(hInput.value).trim() === "" ? hInput : wInput;
+          target.focus({ preventScroll: true });
+        }
+      }
+
+      function openPresetModal() {
+        clearTimeout(modalCloseTimer);
+        modalOpen = true;
+        modalReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        const s = ctx.state.settings;
+        nameInput.value = "";
+        wInput.value = String(s.width);
+        hInput.value = String(s.height);
+        setPresetError("");
+        modal.hidden = false;
+        requestAnimationFrame(() => modal.classList.add("in"));
+        setTimeout(() => {
+          if (!modalOpen) return;
+          nameInput.focus({ preventScroll: true });
+          nameInput.select();
+        }, 30);
+      }
+
+      function closePresetModal(restoreFocus = true) {
+        if (!modalOpen) return;
+        modalOpen = false;
+        modal.classList.remove("in");
+        modalCloseTimer = setTimeout(() => {
+          modal.hidden = true;
+        }, 180);
+        if (restoreFocus) {
+          const back = modalReturnFocus && modalReturnFocus.isConnected && modalReturnFocus.offsetParent !== null
+            ? modalReturnFocus
+            : ctx.root.querySelector('[data-action="newPreset"]');
+          if (back) back.focus({ preventScroll: true });
+        }
+        modalReturnFocus = null;
+      }
+
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const res = ctx.engine.addCustomPreset({ label: nameInput.value, w: wInput.value, h: hInput.value });
+        if (!res.ok) {
+          setPresetError(res.error, res.field);
+          return;
+        }
+        closePresetModal(false);
+        ctx.engine.applyPreset(res.preset);
+        ctx.toast(`Saved preset “${res.preset.label}”`, "ok");
+        const sel = ctx.root.querySelector('select[data-bind="presetSelect"]');
+        if (sel) sel.focus({ preventScroll: true });
+      });
+
+      for (const el of [nameInput, wInput, hInput]) {
+        el.addEventListener("input", () => {
+          if (!errEl.hidden) setPresetError("");
+        });
+      }
+      modal.addEventListener("click", (e) => {
+        const t = e.target instanceof Element ? e.target : null;
+        if (t && t.closest("[data-pm-close]")) closePresetModal();
+      });
+
+      ctx.openPresetModal = openPresetModal;
+      ctx.closePresetModal = closePresetModal;
+      ctx.isPresetModalOpen = () => modalOpen;
     },
 
     onCtrlK(ctx) {
+      if (ctx.isPresetModalOpen?.()) return true;
       if (ctx.openPalette) {
         ctx.openPalette();
         return true;
@@ -357,6 +494,10 @@ export const config = {
     },
 
     onEscape(ctx) {
+      if (ctx.isPresetModalOpen?.()) {
+        ctx.closePresetModal?.();
+        return true;
+      }
       const pal = document.getElementById("deck-palette");
       if (pal && !pal.hidden) {
         ctx.closePalette?.();
@@ -366,15 +507,11 @@ export const config = {
     },
 
     onAction(action, el, ctx) {
-      if (action === "palette") ctx.openPalette?.();
-    },
-
-    onKey(e, ctx) {
-      if (e.key.toLowerCase() === "c") {
-        ctx.engine.setView({ compare: !ctx.state.view.compare });
-        return true;
+      if (action === "newPreset") ctx.openPresetModal?.();
+      else if (action === "deletePreset") {
+        const cur = ctx.state.customPresets.find((p) => p.w === ctx.state.settings.width && p.h === ctx.state.settings.height);
+        if (cur && ctx.engine.removeCustomPreset(cur.id)) ctx.toast(`Deleted preset “${cur.label}”`, "info");
       }
-      return false;
     },
   },
 };

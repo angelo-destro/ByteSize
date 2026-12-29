@@ -145,7 +145,6 @@ export const config = {
             <span class="sh-flow" data-count="selFlowShort">—</span>
           </div>
           <div class="sh-tools">
-            <button type="button" class="tool-btn" data-action="compare" title="Before / after split (C)">${h.icon("columns-2", 15)}<span>Compare</span></button>
             <div class="zoom-seg" role="group" aria-label="Preview zoom">
               <button type="button" data-zoom="fit" class="is-active" title="Fit to window">Fit</button>
               <button type="button" data-zoom="100" title="Actual pixels">100%</button>
@@ -204,16 +203,6 @@ export const config = {
 
       ${h.hiddenInputs()}
     `;
-  },
-
-  hooks: {
-    onKey(e, ctx) {
-      if (e.key.toLowerCase() === "c") {
-        ctx.engine.setView({ compare: !ctx.state.view.compare });
-        return true;
-      }
-      return false;
-    },
   },
 };
 
