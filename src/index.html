@@ -90,40 +90,35 @@
           <h2 class="ct">Resize settings</h2>
 
           <div class="fld">
-            <div class="lbl" id="dimensionLabel">Resize by</div>
-            <div class="seg" role="radiogroup" aria-labelledby="dimensionLabel">
-              <label>
-                <input type="radio" name="dimension" value="width" checked />
-                <span>Width</span>
+            <span class="lbl" id="targetLabel">Target size</span>
+            <div class="dims" role="group" aria-labelledby="targetLabel">
+              <label class="inp dim" for="targetWidth">
+                <span class="dimtag" aria-hidden="true">W</span>
+                <input id="targetWidth" type="number" min="1" max="10000" step="1" value="600" inputmode="numeric" aria-label="Target width in pixels" />
+                <span class="sfx">px</span>
               </label>
-              <label>
-                <input type="radio" name="dimension" value="height" />
-                <span>Height</span>
+              <span class="dimx" aria-hidden="true">×</span>
+              <label class="inp dim" for="targetHeight">
+                <span class="dimtag" aria-hidden="true">H</span>
+                <input id="targetHeight" type="number" min="1" max="10000" step="1" value="600" inputmode="numeric" aria-label="Target height in pixels" />
+                <span class="sfx">px</span>
               </label>
             </div>
+            <div class="hint thint">Images fit inside this box — aspect ratio preserved.</div>
           </div>
 
-          <div class="two">
-            <label class="fld" for="targetSize">
-              <span class="lbl">Target size</span>
-              <span class="inp">
-                <input id="targetSize" type="number" min="1" max="10000" step="1" value="600" inputmode="numeric" />
-                <span class="sfx">px</span>
-              </span>
-            </label>
-            <label class="fld" for="outputFormat">
-              <span class="lbl">Output format</span>
-              <span class="inp">
-                <select id="outputFormat">
-                  <option value="original" selected>Original format</option>
-                  <option value="jpeg">JPEG</option>
-                  <option value="png">PNG</option>
-                  <option value="webp">WebP</option>
-                </select>
-                <svg class="cv" aria-hidden="true"><use href="#sym-chev" /></svg>
-              </span>
-            </label>
-          </div>
+          <label class="fld" for="outputFormat">
+            <span class="lbl">Output format</span>
+            <span class="inp">
+              <select id="outputFormat">
+                <option value="original" selected>Original format</option>
+                <option value="jpeg">JPEG</option>
+                <option value="png">PNG</option>
+                <option value="webp">WebP</option>
+              </select>
+              <svg class="cv" aria-hidden="true"><use href="#sym-chev" /></svg>
+            </span>
+          </label>
 
           <div class="fld">
             <label class="lbl qual" for="qualityRange">Quality <small>(JPEG)</small></label>
@@ -236,7 +231,7 @@
 
           <div class="foot">
             <span>Aspect ratio is always preserved. Resized copies land in the output folder with a size suffix.</span>
-            <span><code>photo-600w.jpg</code></span>
+            <span><code>photo-600x600.jpg</code></span>
           </div>
         </main>
       </div>

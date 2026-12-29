@@ -16,7 +16,8 @@ const els = {
   dropzone: $("dropzone"),
   pathsInput: $("pathsInput"),
   addPathsBtn: $("addPathsBtn"),
-  targetSize: $("targetSize"),
+  targetWidth: $("targetWidth"),
+  targetHeight: $("targetHeight"),
   outputFormat: $("outputFormat"),
   qualityRange: $("qualityRange"),
   qualityValue: $("qualityValue"),
@@ -56,15 +57,16 @@ let appWindow = null;
 
 /* ---------- settings helpers ---------- */
 
-function dimensionMode() {
-  const checked = document.querySelector('input[name="dimension"]:checked');
-  return checked ? checked.value : "width";
-}
-
-function targetValue() {
-  const v = parseInt(els.targetSize.value, 10);
+function clampTarget(el) {
+  const v = parseInt(el.value, 10);
   if (!v || v < 1) return 600;
   return Math.min(10000, v);
+}
+
+// The target is a box: every image is scaled to fit inside it with its
+// aspect ratio preserved, so neither output dimension exceeds the box.
+function targetDims() {
+  return { width: clampTarget(els.targetWidth), height: clampTarget(els.targetHeight) };
 }
 
 function fmtBytes(bytes) {
@@ -85,13 +87,15 @@ function escapeHtml(text) {
 
 function previewDims(item) {
   if (!item.width || !item.height) return null;
-  const target = targetValue();
-  if (dimensionMode() === "height") {
-    if (els.dontUpscale.checked && target >= item.height) return [item.width, item.height];
-    return [Math.max(1, Math.round(item.width * (target / item.height))), target];
+  const box = targetDims();
+  if (els.dontUpscale.checked && item.width <= box.width && item.height <= box.height) {
+    return [item.width, item.height];
   }
-  if (els.dontUpscale.checked && target >= item.width) return [item.width, item.height];
-  return [target, Math.max(1, Math.round(item.height * (target / item.width)))];
+  // Width limiting when box.width / item.width <= box.height / item.height.
+  if (box.width * item.height <= box.height * item.width) {
+    return [box.width, Math.max(1, Math.round((item.height * box.width) / item.width))];
+  }
+  return [Math.max(1, Math.round((item.width * box.height) / item.height)), box.height];
 }
 
 function extOf(name) {
@@ -311,10 +315,11 @@ async function resizeAll() {
   setStatus("Resizing " + valid.length + " image(s)…", "busy");
 
   try {
+    const box = targetDims();
     const results = await invoke("resize_batch", {
       paths: valid.map((it) => it.path),
-      target: targetValue(),
-      dimension: dimensionMode(),
+      targetWidth: box.width,
+      targetHeight: box.height,
       outputFormat: els.outputFormat.value,
       quality: parseInt(els.qualityRange.value, 10) || 85,
       dontUpscale: els.dontUpscale.checked,
@@ -476,12 +481,9 @@ function init() {
   setupWindowControls();
   setupDragDrop();
 
-  [els.targetSize, els.outputFormat, els.dontUpscale].forEach((el) => {
+  [els.targetWidth, els.targetHeight, els.outputFormat, els.dontUpscale].forEach((el) => {
     el.addEventListener("input", renderList);
     el.addEventListener("change", renderList);
-  });
-  document.querySelectorAll('input[name="dimension"]').forEach((radio) => {
-    radio.addEventListener("change", renderList);
   });
   els.qualityRange.addEventListener("input", syncQuality);
 

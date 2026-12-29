@@ -144,12 +144,11 @@ struct Job {
 
 fn build_jobs(
     paths: &[PathBuf],
-    dimension: &str,
-    target: u32,
+    target_width: u32,
+    target_height: u32,
     output_format: &str,
     output_dir: &Option<String>,
 ) -> Vec<Job> {
-    let unit = if dimension == "height" { "h" } else { "w" };
     let chosen_dir: Option<PathBuf> = output_dir
         .as_ref()
         .map(|s| s.trim())
@@ -171,10 +170,10 @@ fn build_jobs(
             .file_stem()
             .map(|s| s.to_string_lossy().into_owned())
             .unwrap_or_else(|| "image".to_string());
-        let mut candidate = out_dir.join(format!("{stem}-{target}{unit}.{ext}"));
+        let mut candidate = out_dir.join(format!("{stem}-{target_width}x{target_height}.{ext}"));
         let mut n = 2;
         while used.contains(&candidate) {
-            candidate = out_dir.join(format!("{stem}-{target}{unit} ({n}).{ext}"));
+            candidate = out_dir.join(format!("{stem}-{target_width}x{target_height} ({n}).{ext}"));
             n += 1;
         }
         used.insert(candidate.clone());
@@ -209,27 +208,30 @@ fn worker_count(jobs: &[Job]) -> usize {
     workers.max(1)
 }
 
+/// Fit the image inside the target box, preserving aspect ratio: the
+/// limiting dimension matches the box exactly and the other scales down
+/// (or up, unless dont_upscale) proportionally, never exceeding the box.
 fn compute_dims(
     orig_w: u32,
     orig_h: u32,
-    dimension: &str,
-    target: u32,
+    target_w: u32,
+    target_h: u32,
     dont_upscale: bool,
 ) -> (u32, u32) {
-    if dimension == "height" {
-        if dont_upscale && target >= orig_h {
-            return (orig_w, orig_h);
-        }
-        let new_w = (((orig_w as u64) * (target as u64) + (orig_h as u64 / 2)) / (orig_h as u64))
-            .max(1) as u32;
-        (new_w, target)
+    if dont_upscale && orig_w <= target_w && orig_h <= target_h {
+        return (orig_w, orig_h);
+    }
+    // Width is limiting when target_w / orig_w <= target_h / orig_h.
+    if (target_w as u64) * (orig_h as u64) <= (target_h as u64) * (orig_w as u64) {
+        let new_h =
+            (((orig_h as u64) * (target_w as u64) + (orig_w as u64 / 2)) / (orig_w as u64))
+                .max(1) as u32;
+        (target_w, new_h)
     } else {
-        if dont_upscale && target >= orig_w {
-            return (orig_w, orig_h);
-        }
-        let new_h = (((orig_h as u64) * (target as u64) + (orig_w as u64 / 2)) / (orig_w as u64))
-            .max(1) as u32;
-        (target, new_h)
+        let new_w =
+            (((orig_w as u64) * (target_h as u64) + (orig_h as u64 / 2)) / (orig_h as u64))
+                .max(1) as u32;
+        (new_w, target_h)
     }
 }
 
@@ -254,8 +256,8 @@ fn encode_image(img: &DynamicImage, format: ImageFormat, quality: u8) -> Result<
 
 fn process_inner(
     job: &Job,
-    dimension: &str,
-    target: u32,
+    target_w: u32,
+    target_h: u32,
     quality: u8,
     dont_upscale: bool,
 ) -> Result<(u32, u32, u32, u32, u64, u64), String> {
@@ -279,7 +281,7 @@ fn process_inner(
         ));
     }
 
-    let (new_w, new_h) = compute_dims(orig_w, orig_h, dimension, target, dont_upscale);
+    let (new_w, new_h) = compute_dims(orig_w, orig_h, target_w, target_h, dont_upscale);
     let resized = if new_w == orig_w && new_h == orig_h {
         img
     } else {
@@ -307,14 +309,14 @@ fn process_inner(
 
 fn process_one(
     job: &Job,
-    dimension: &str,
-    target: u32,
+    target_w: u32,
+    target_h: u32,
     quality: u8,
     dont_upscale: bool,
 ) -> ResizeResult {
     let input_str = job.input.to_string_lossy().into_owned();
     let name = file_name(&job.input);
-    match process_inner(job, dimension, target, quality, dont_upscale) {
+    match process_inner(job, target_w, target_h, quality, dont_upscale) {
         Ok((ow, oh, nw, nh, ob, nb)) => ResizeResult {
             input: input_str,
             name,
@@ -348,8 +350,8 @@ fn process_one(
 #[tauri::command]
 async fn resize_batch(
     paths: Vec<String>,
-    target: u32,
-    dimension: String,
+    target_width: u32,
+    target_height: u32,
     output_format: String,
     quality: u8,
     dont_upscale: bool,
@@ -357,13 +359,13 @@ async fn resize_batch(
 ) -> Vec<ResizeResult> {
     let result = tauri::async_runtime::spawn_blocking(move || {
         let expanded = expand_paths(&paths);
-        let jobs = build_jobs(&expanded, &dimension, target, &output_format, &output_dir);
+        let jobs = build_jobs(&expanded, target_width, target_height, &output_format, &output_dir);
         let quality = quality.clamp(1, 100);
         let workers = worker_count(&jobs);
 
         let run_sequential = |jobs: &[Job]| -> Vec<ResizeResult> {
             jobs.iter()
-                .map(|job| process_one(job, &dimension, target, quality, dont_upscale))
+                .map(|job| process_one(job, target_width, target_height, quality, dont_upscale))
                 .collect()
         };
 
@@ -373,7 +375,7 @@ async fn resize_batch(
             match rayon::ThreadPoolBuilder::new().num_threads(workers).build() {
                 Ok(pool) => pool.install(|| {
                     jobs.par_iter()
-                        .map(|job| process_one(job, &dimension, target, quality, dont_upscale))
+                        .map(|job| process_one(job, target_width, target_height, quality, dont_upscale))
                         .collect::<Vec<ResizeResult>>()
                 }),
                 Err(_) => run_sequential(&jobs),

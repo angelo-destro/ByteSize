@@ -29,7 +29,7 @@ The workspace is split into two focused panes: resize controls on the left and a
 ## Features
 
 - **Queue multiple images** — drop files or folders onto the window, or paste a list of paths. Folders are scanned recursively for images, and duplicates are skipped.
-- **Resize to your target** — choose width or height and enter any target from 1 to 10,000 px. Aspect ratio is always preserved.
+- **Resize to your target size** — enter a target width and height (each 1–10,000 px). Every image is scaled to fit inside that box with its aspect ratio preserved, so no output exceeds either dimension.
 - **Prevent upscaling** — keep images that are already smaller than the target at their original dimensions (on by default).
 - **Format and quality control** — keep each file's original format or export the batch as JPEG, PNG, or WebP. The quality slider (10–100) applies to JPEG output.
 - **Flexible output** — write copies to a `bytesize-output` folder next to each source, or send the whole batch to a custom folder.
@@ -40,14 +40,14 @@ The workspace is split into two focused panes: resize controls on the left and a
 
 By default, resized copies are written to a `bytesize-output` folder beside each source image. Set an output folder in the sidebar to send the whole batch to one location instead.
 
-Output names use the original stem, the target size, and a direction suffix (`w` for width, `h` for height):
+Output names use the original stem followed by the target box:
 
-| Target | Input | Output |
+| Target box | Input | Output |
 | --- | --- | --- |
-| Width 1200 px, original format | `photo.jpg` | `photo-1200w.jpg` |
-| Height 800 px, original format | `banner.webp` | `banner-800h.webp` |
+| 1200 × 900 px, original format | `photo.jpg` | `photo-1200x900.jpg` |
+| 800 × 800 px, original format | `banner.webp` | `banner-800x800.webp` |
 
-If two outputs in the same batch would share a name, the later one receives a numeric suffix such as `photo-1200w (2).jpg`. Existing files at the output path are replaced.
+If two outputs in the same batch would share a name, the later one receives a numeric suffix such as `photo-1200x900 (2).jpg`. Existing files at the output path are replaced.
 
 ## Under the hood
 
@@ -62,7 +62,7 @@ If two outputs in the same batch would share a name, the later one receives a nu
 
 ByteSize is at **v0.1.0**. The resizing workflow and desktop interface are in place; packaging and release tooling are next.
 
-- [x] Batch resize by width or height with aspect ratio preserved
+- [x] Batch resize to a target width × height box with aspect ratio preserved
 - [x] JPEG, PNG, WebP, GIF, and BMP input; JPEG, PNG, and WebP export
 - [x] JPEG quality control, no-upscale guard, and custom output folder
 - [x] Drag-and-drop, pasted paths, recursive folder expansion, and duplicate filtering
