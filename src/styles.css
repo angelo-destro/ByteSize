@@ -636,46 +636,45 @@ button:focus-visible {
   color: var(--dim2);
 }
 
-/* Aspect-ratio lock above the × between the width and height fields, with
-   a short connector line running to each field. Lines turn mint when locked. */
-.dimlink {
-  flex: none;
+/* Aspect-ratio lock on a bridge above the width/height fields: connector
+   lines drop from the lock to the top of each field and turn mint when locked. */
+.dimwrap {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
+  margin-top: 5px;
+  padding-top: 32px;
 }
 
-.dimlink::before,
-.dimlink::after {
-  content: "";
+.dimwrap .dims {
+  margin-top: 0;
+}
+
+.dimlines {
   position: absolute;
-  top: 12px;
-  width: 15px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--ctl-line);
-  transition: background 0.15s ease;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 37px;
+  pointer-events: none;
 }
 
-.dimlink::before {
-  left: -15px;
+.dimlines path {
+  fill: none;
+  stroke: var(--ctl-line);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  transition: stroke 0.15s ease;
 }
 
-.dimlink::after {
-  right: -15px;
-}
-
-.dimlink:has(.dimlock[aria-pressed="true"])::before,
-.dimlink:has(.dimlock[aria-pressed="true"])::after {
-  background: var(--mint);
+.dimwrap:has(.dimlock[aria-pressed="true"]) .dimlines path {
+  stroke: var(--mint);
 }
 
 .dimlock {
-  position: relative;
+  position: absolute;
+  top: 3px;
+  left: 50%;
+  transform: translateX(-50%);
   z-index: 1;
-  flex: none;
   width: 26px;
   height: 26px;
   display: grid;
