@@ -26,6 +26,8 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "publisher": "Angelo Destro",
+    "createUpdaterArtifacts": true,
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -33,5 +35,16 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDMyNUFEMzJGRUI4RTYzOEYKUldTUFk0N3JMOU5hTXZCV0VROXV0SmFDcnY1Sjh4QkdRTlJ1U1dYNm5tckdtY1FrMm1jS2VvVngK",
+      "endpoints": [
+        "https://github.com/angelo-destro/ByteSize/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

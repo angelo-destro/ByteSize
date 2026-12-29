@@ -2,6 +2,7 @@
   "name": "bytesize",
   "private": true,
   "version": "0.1.0",
+  "author": "Angelo Destro",
   "description": "ByteSize — batch image resizer for your desktop",
   "type": "module",
   "scripts": {
