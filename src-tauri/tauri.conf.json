@@ -11,12 +11,12 @@
     "windows": [
       {
         "title": "ByteSize",
-        "width": 1040,
-        "height": 780,
-        "minWidth": 760,
-        "minHeight": 560,
+        "width": 1280,
+        "height": 820,
+        "minWidth": 860,
+        "minHeight": 600,
         "decorations": false,
-        "backgroundColor": "#0b1310"
+        "backgroundColor": "#0a0d10"
       }
     ],
     "security": {

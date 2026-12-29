@@ -1,4 +1,4 @@
-/* ByteSize frontend — Slate Darkroom UI.
+/* ByteSize frontend — Command Deck UI.
    All resizing stays in the Rust backend; this file only renders state and
    forwards user actions through Tauri's invoke API. */
 
@@ -7,559 +7,1489 @@ const invoke =
   tauri && tauri.core && typeof tauri.core.invoke === "function"
     ? tauri.core.invoke.bind(tauri.core)
     : async () => {
-        throw new Error("the desktop runtime is not available");
+        throw new Error("The desktop runtime is not available");
       };
 
 const $ = (id) => document.getElementById(id);
 
-const els = {
-  dropzone: $("dropzone"),
-  targetWidth: $("targetWidth"),
-  targetHeight: $("targetHeight"),
-  aspectLock: $("aspectLock"),
-  outputFormat: $("outputFormat"),
-  qualityRange: $("qualityRange"),
-  qualityValue: $("qualityValue"),
-  dontUpscale: $("dontUpscale"),
-  outputDir: $("outputDir"),
-  resizeBtn: $("resizeBtn"),
-  clearBtn: $("clearBtn"),
-  statusText: $("statusText"),
-  statsBar: $("statsBar"),
-  statOriginal: $("statOriginal"),
-  statResized: $("statResized"),
-  statSaved: $("statSaved"),
-  statSavedLabel: $("statSavedLabel"),
-  savedTile: $("savedTile"),
-  queueCount: $("queueCount"),
-  queueMeta: $("queueMeta"),
-  itemList: $("itemList"),
-  emptyState: $("emptyState"),
-  themeToggle: $("themeToggle"),
-  themeLabel: $("themeLabel"),
-  versionBadge: $("versionBadge"),
-  previewPane: $("previewPane"),
-  previewStage: $("previewStage"),
-  previewCanvas: $("previewCanvas"),
-  previewImg: $("previewImg"),
-  previewCaption: $("previewCaption"),
-  previewTitle: $("previewTitle"),
-  previewEmpty: $("previewEmpty"),
-  queueCollapse: $("queueCollapse"),
-  queuePanel: $("queuePanel"),
-  panelSplitter: $("panelSplitter"),
-  mainCol: document.querySelector(".main"),
-  winMin: $("winMin"),
-  winMax: $("winMax"),
-  winClose: $("winClose")
+/* ------------------------------------------------------------- constants --- */
+
+const MODES = [
+  { id: "fit", label: "Fit image", short: "Fit", hint: "Scale inside the box, nothing cropped" },
+  { id: "fill", label: "Crop canvas", short: "Crop", hint: "Cover the box and trim the overflow" },
+  { id: "pad", label: "Pad canvas", short: "Pad", hint: "Center on an exact-size canvas" },
+];
+const MODE_ICON = { fit: "fit", fill: "crop", pad: "frame" };
+
+const FORMATS = [
+  { id: "original", label: "Original", hint: "Keep each file’s format" },
+  { id: "jpeg", label: "JPEG", hint: "Smallest · no transparency" },
+  { id: "png", label: "PNG", hint: "Lossless · keeps transparency" },
+  { id: "webp", label: "WebP", hint: "Modern · small & sharp" },
+];
+const FORMAT_LABEL = { original: "Original format", jpeg: "JPEG", png: "PNG", webp: "WebP" };
+
+const PRESETS = [
+  { id: "ig-post", group: "Social", label: "Instagram Post", short: "IG Post", w: 1080, h: 1080 },
+  { id: "ig-story", group: "Social", label: "Instagram Story", short: "IG Story", w: 1080, h: 1920 },
+  { id: "yt-thumb", group: "Social", label: "YouTube Thumbnail", short: "YouTube", w: 1280, h: 720 },
+  { id: "x-header", group: "Social", label: "X Header", short: "X Header", w: 1500, h: 500 },
+  { id: "li-banner", group: "Social", label: "LinkedIn Banner", short: "LinkedIn", w: 1584, h: 396 },
+  { id: "pin", group: "Social", label: "Pinterest Pin", short: "Pinterest", w: 1000, h: 1500 },
+  { id: "og", group: "Web", label: "Open Graph Card", short: "OG Card", w: 1200, h: 630 },
+  { id: "hero", group: "Web", label: "Blog Hero", short: "Blog Hero", w: 1600, h: 900 },
+  { id: "fhd", group: "Web", label: "Full HD", short: "Full HD", w: 1920, h: 1080 },
+  { id: "product", group: "Web", label: "Product Square", short: "Product", w: 1600, h: 1600 },
+  { id: "appicon", group: "App", label: "App Icon", short: "App Icon", w: 512, h: 512 },
+  { id: "thumb", group: "App", label: "Thumbnail", short: "Thumbnail", w: 320, h: 320 },
+];
+
+const DEFAULT_SETTINGS = {
+  mode: "fit",
+  width: 1200,
+  height: 1200,
+  format: "original",
+  quality: 85,
+  noUpscale: true,
 };
 
-const THEME_KEY = "bytesize.theme";
+const PRESETS_KEY = "bytesize.designs.customPresets.v1";
+const LOCK_KEY = "bytesize.aspectLock";
+const MAX_CUSTOM_PRESETS = 24;
 
-let items = [];
-let resizing = false;
-let appWindow = null;
+/* --------------------------------------------------------------- helpers --- */
 
-/* ---------- settings helpers ---------- */
-
-function clampTarget(el) {
-  const v = parseInt(el.value, 10);
-  if (!v || v < 1) return 600;
-  return Math.min(10000, v);
+function clamp(n, min, max) {
+  return Math.min(max, Math.max(min, n));
 }
 
-// The target is a box. How an image lands in it depends on the mode:
-//   fit  — scaled to fit inside, aspect preserved, output size varies
-//   fill — scaled to cover, then center-cropped to the exact box
-//   pad  — scaled to fit, centered on an exact-size canvas (nothing cut)
-function targetDims() {
-  return { width: clampTarget(els.targetWidth), height: clampTarget(els.targetHeight) };
-}
-
-function modeValue() {
-  const checked = document.querySelector('input[name="resizeMode"]:checked');
-  return checked ? checked.value : "fit";
-}
-
-const MODE_LABELS = { fit: "Fit image", fill: "Crop canvas", pad: "Pad canvas" };
-/* Aspect-ratio lock for the target box: while locked, editing width updates
-   height (and vice versa) in proportion to the ratio captured at lock time. */
-const ASPECT_LOCK_KEY = "bytesize.aspectLock";
-let aspectLocked = false;
-let lockedRatio = 1;
-
-function syncAspectLock(sourceEl) {
-  if (!aspectLocked) return;
-  const v = parseInt(sourceEl.value, 10);
-  if (!v || v < 1) return;
-  const clampDim = (n) => String(Math.min(10000, Math.max(1, n)));
-  if (sourceEl === els.targetWidth) {
-    els.targetHeight.value = clampDim(Math.round(v / lockedRatio));
-  } else if (sourceEl === els.targetHeight) {
-    els.targetWidth.value = clampDim(Math.round(v * lockedRatio));
-  }
-}
-
-function setupAspectLock() {
-  try {
-    aspectLocked = localStorage.getItem(ASPECT_LOCK_KEY) === "1";
-  } catch (err) {}
-  if (aspectLocked) lockedRatio = clampTarget(els.targetWidth) / clampTarget(els.targetHeight);
-
-  const apply = () => {
-    els.aspectLock.setAttribute("aria-pressed", String(aspectLocked));
-    els.aspectLock.setAttribute("aria-label", aspectLocked ? "Unlock target aspect ratio" : "Lock target aspect ratio");
-    els.aspectLock.title = aspectLocked
-      ? "Aspect ratio locked — editing one size updates the other"
-      : "Lock width and height together";
-  };
-  apply();
-
-  els.aspectLock.addEventListener("click", () => {
-    aspectLocked = !aspectLocked;
-    if (aspectLocked) lockedRatio = clampTarget(els.targetWidth) / clampTarget(els.targetHeight);
-    apply();
-    try {
-      localStorage.setItem(ASPECT_LOCK_KEY, aspectLocked ? "1" : "0");
-    } catch (err) {}
-  });
-  [els.targetWidth, els.targetHeight].forEach((el) => {
-    el.addEventListener("input", () => {
-      syncAspectLock(el);
-      renderList();
-    });
-  });
-}
-
-function fmtBytes(bytes) {
-  if (bytes == null) return "—";
-  if (bytes < 1024) return bytes + " B";
-  const kb = bytes / 1024;
-  if (kb < 1023.5) return Math.round(kb) + " KB";
-  const mb = bytes / (1024 * 1024);
-  if (mb < 1023.5) return mb.toFixed(1) + " MB";
-  return (bytes / (1024 * 1024 * 1024)).toFixed(2) + " GB";
-}
-
-function escapeHtml(text) {
-  return String(text ?? "").replace(/[&<>"']/g, (c) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+function esc(v) {
+  return String(v ?? "").replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
   }[c]));
 }
 
-function previewDims(item) {
-  if (!item.width || !item.height) return null;
-  const box = targetDims();
-  const mode = modeValue();
-  const ow = item.width;
-  const oh = item.height;
-  const inside = ow <= box.width && oh <= box.height;
-  if (mode === "fill") {
-    if (els.dontUpscale.checked && inside) return [ow, oh];
-    return [box.width, box.height];
-  }
-  if (mode === "pad") return [box.width, box.height];
-  if (els.dontUpscale.checked && inside) return [ow, oh];
-  // Width limiting when box.width / ow <= box.height / oh.
-  if (box.width * oh <= box.height * ow) {
-    return [box.width, Math.max(1, Math.round((oh * box.width) / ow))];
-  }
-  return [Math.max(1, Math.round((ow * box.height) / oh)), box.height];
+function icon(name, size = 16, cls = "") {
+  return `<svg class="ic${cls ? " " + cls : ""}" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-${name}" /></svg>`;
+}
+
+function fmtBytes(bytes) {
+  if (bytes == null || Number.isNaN(bytes)) return "—";
+  if (bytes < 1024) return Math.round(bytes) + " B";
+  const kb = bytes / 1024;
+  if (kb < 1023.5) return Math.round(kb) + " KB";
+  const mb = bytes / (1024 * 1024);
+  if (mb < 1023.5) return mb.toFixed(mb >= 100 ? 0 : 1) + " MB";
+  return (bytes / (1024 * 1024 * 1024)).toFixed(2) + " GB";
 }
 
 function extOf(name) {
   const m = /\.([a-z0-9]+)$/i.exec(name || "");
-  return m ? m[1].toUpperCase().slice(0, 4) : "IMG";
+  return m ? m[1].toLowerCase() : "";
 }
 
-function thumbClass(name) {
-  const m = /\.([a-z0-9]+)$/i.exec(name || "");
-  const ext = m ? m[1].toLowerCase() : "";
-  if (ext === "jpg" || ext === "jpeg") return "t-jpg";
-  if (ext === "png") return "t-png";
-  if (ext === "webp") return "t-webp";
-  if (ext === "gif") return "t-gif";
-  return "t-other";
+function baseName(path) {
+  return String(path || "").split(/[\\/]/).pop() || String(path || "");
 }
 
-function setStatus(text, tone) {
-  els.statusText.textContent = text || "";
-  if (text) els.statusText.dataset.tone = tone || "ok";
-  else delete els.statusText.dataset.tone;
+function fmtDetail(fmt, s) {
+  if (fmt === "png") return "PNG · lossless";
+  if (fmt === "gif" || fmt === "bmp") return fmt.toUpperCase();
+  return `${fmt.toUpperCase()} · ${s.quality}%`;
 }
 
-function syncQuality() {
-  const min = parseInt(els.qualityRange.min, 10) || 0;
-  const max = parseInt(els.qualityRange.max, 10) || 100;
-  const value = parseInt(els.qualityRange.value, 10) || 0;
-  els.qualityValue.textContent = value + "%";
-  const pct = max > min ? ((value - min) / (max - min)) * 100 : 0;
-  els.qualityRange.style.setProperty("--pct", pct.toFixed(2) + "%");
+/* ------------------------------------------------------------ DOM cache --- */
+
+const els = {
+  app: $("app"),
+  versionBadge: $("versionBadge"),
+  winMin: $("winMin"),
+  winMax: $("winMax"),
+  winClose: $("winClose"),
+  selName: $("selName"),
+  selMeta: $("selMeta"),
+  stageSlot: $("stageSlot"),
+  stageEmpty: $("stageEmpty"),
+  pvWrap: $("pvWrap"),
+  pvFrame: $("pvFrame"),
+  pvImg: $("pvImg"),
+  pvBusy: $("pvBusy"),
+  pvStale: $("pvStale"),
+  pvLoading: $("pvLoading"),
+  pvError: $("pvError"),
+  pvErrorText: $("pvErrorText"),
+  filmList: $("filmList"),
+  filmClear: $("filmClear"),
+  freshCount: $("freshCount"),
+  totalCount: $("totalCount"),
+  statBefore: $("statBefore"),
+  statBeforeSub: $("statBeforeSub"),
+  statAfter: $("statAfter"),
+  statAfterSub: $("statAfterSub"),
+  savedTile: $("savedTile"),
+  statSavedLabel: $("statSavedLabel"),
+  statSaved: $("statSaved"),
+  statSavedSub: $("statSavedSub"),
+  lockState: $("lockState"),
+  presetSelect: $("presetSelect"),
+  deletePreset: $("deletePreset"),
+  aspectLock: $("aspectLock"),
+  lockIconUse: $("lockIconUse"),
+  targetWidth: $("targetWidth"),
+  targetHeight: $("targetHeight"),
+  noUpscale: $("noUpscale"),
+  formatLabel: $("formatLabel"),
+  qualityField: $("qualityField"),
+  qualityRange: $("qualityRange"),
+  qualityValue: $("qualityValue"),
+  outputDir: $("outputDir"),
+  resizeBtn: $("resizeBtn"),
+  actionLabel: $("actionLabel"),
+  clearBtn: $("clearBtn"),
+  toasts: $("toasts"),
+  deckPalette: $("deckPalette"),
+  dpInput: $("dpInput"),
+  dpList: $("dpList"),
+  presetModal: $("presetModal"),
+  pmForm: $("pmForm"),
+  pmName: $("pmName"),
+  pmW: $("pmW"),
+  pmH: $("pmH"),
+  pmError: $("pmError"),
+  helpModal: $("helpModal"),
+};
+
+/* --------------------------------------------------------------- state ---- */
+
+let seq = 0;
+let presetSig = null;
+const seenIds = new Set();
+
+const state = {
+  items: [],
+  settings: { ...DEFAULT_SETTINGS },
+  customPresets: [],
+  resizing: false,
+  progress: { index: 0, total: 0 },
+  status: { text: "", tone: "" },
+  view: { selectedId: null, zoom: "fit" },
+  aspectLock: false,
+  lockedRatio: 1,
+};
+
+/* ------------------------------------------------------- custom presets --- */
+
+function cleanPresetName(v) {
+  return String(v ?? "").replace(/\s+/g, " ").trim().slice(0, 32);
 }
 
-/* ---------- rendering ---------- */
+function loadCustomPresets() {
+  const out = [];
+  try {
+    const raw = JSON.parse(localStorage.getItem(PRESETS_KEY) || "[]");
+    if (!Array.isArray(raw)) return out;
+    for (const p of raw) {
+      if (!p || typeof p !== "object") continue;
+      const label = cleanPresetName(p.label);
+      const w = Math.round(Number(p.w));
+      const h = Math.round(Number(p.h));
+      if (!label || !Number.isFinite(w) || !Number.isFinite(h)) continue;
+      if (w < 1 || w > 10000 || h < 1 || h > 10000) continue;
+      if (typeof p.id !== "string" || !/^cp-[a-z0-9-]+$/.test(p.id)) continue;
+      if (PRESETS.some((bp) => bp.label.toLowerCase() === label.toLowerCase() || (bp.w === w && bp.h === h))) continue;
+      if (out.some((o) => o.id === p.id || o.label.toLowerCase() === label.toLowerCase() || (o.w === w && o.h === h))) continue;
+      out.push({ id: p.id, group: "My presets", label, short: label, w, h, custom: true });
+      if (out.length >= MAX_CUSTOM_PRESETS) break;
+    }
+  } catch (err) {}
+  return out;
+}
 
-function renderStats() {
-  const total = items.length;
-  const valid = items.filter((it) => !it.error);
-  const done = items.filter((it) => it.status === "done");
-  const failed = items.filter((it) => it.status === "error");
-  const working = items.filter((it) => it.status === "working");
-  const queued = items.filter((it) => it.status === "queued");
+function persistCustomPresets(list) {
+  try {
+    localStorage.setItem(PRESETS_KEY, JSON.stringify(list.map(({ id, label, w, h }) => ({ id, label, w, h }))));
+  } catch (err) {}
+}
 
-  const totalOrig = valid.reduce((s, it) => s + (it.bytes || 0), 0);
-  const totalNew = done.reduce((s, it) => s + (it.outputBytes || 0), 0);
-  const hasDone = done.some((it) => it.outputBytes != null);
-  const saved = totalOrig - totalNew;
+state.customPresets = loadCustomPresets();
+try {
+  state.aspectLock = localStorage.getItem(LOCK_KEY) === "1";
+} catch (err) {}
+state.lockedRatio = state.aspectLock ? state.settings.width / state.settings.height : 1;
 
-  // Stat tiles (moved into the sidebar)
-  els.statOriginal.textContent = fmtBytes(totalOrig);
-  els.statResized.textContent = hasDone ? fmtBytes(totalNew) : "—";
-  if (hasDone) {
-    const grew = saved < 0;
-    els.statSavedLabel.textContent = grew ? "Grew" : "Saved";
-    els.statSaved.textContent = fmtBytes(Math.abs(saved));
-    els.savedTile.classList.toggle("neg", grew);
+/* ------------------------------------------------------------- settings --- */
+
+function signature() {
+  const s = state.settings;
+  return [s.mode, s.width, s.height, s.format, s.quality, s.noUpscale ? 1 : 0].join("|");
+}
+
+function setSetting(key, value) {
+  const s = state.settings;
+  switch (key) {
+    case "width":
+    case "height": {
+      let v = Math.round(Number(value));
+      if (!Number.isFinite(v) || v < 1) return;
+      v = clamp(v, 1, 10000);
+      if (state.aspectLock) {
+        const other = key === "width" ? "height" : "width";
+        const ratio = state.lockedRatio || 1;
+        const ov = key === "width" ? Math.round(v / ratio) : Math.round(v * ratio);
+        s[key] = v;
+        s[other] = clamp(ov, 1, 10000);
+      } else {
+        s[key] = v;
+      }
+      break;
+    }
+    case "quality": {
+      const v = Math.round(Number(value));
+      if (!Number.isFinite(v)) return;
+      s.quality = clamp(v, 10, 100);
+      break;
+    }
+    case "mode":
+      if (MODES.some((m) => m.id === value)) s.mode = value;
+      break;
+    case "format":
+      if (FORMATS.some((f) => f.id === value)) s.format = value;
+      break;
+    case "noUpscale":
+      s.noUpscale = !!value;
+      break;
+    default:
+      return;
+  }
+}
+
+function toggleLock() {
+  state.aspectLock = !state.aspectLock;
+  if (state.aspectLock) state.lockedRatio = state.settings.width / state.settings.height;
+  try {
+    localStorage.setItem(LOCK_KEY, state.aspectLock ? "1" : "0");
+  } catch (err) {}
+}
+
+function resetSettings() {
+  state.settings = { ...DEFAULT_SETTINGS };
+  if (state.aspectLock) state.lockedRatio = state.settings.width / state.settings.height;
+  els.outputDir.value = "";
+}
+
+function applyPreset(preset) {
+  if (!preset) return;
+  state.settings.width = clamp(preset.w, 1, 10000);
+  state.settings.height = clamp(preset.h, 1, 10000);
+}
+
+function allPresets() {
+  return [...PRESETS, ...state.customPresets];
+}
+
+function presetById(id) {
+  return allPresets().find((p) => p.id === id) || null;
+}
+
+function addCustomPreset(input) {
+  const name = cleanPresetName(input && input.label);
+  if (!name) return { ok: false, field: "label", error: "Give the preset a name." };
+  const parseDim = (v) => (v === "" || v == null || String(v).trim() === "" ? NaN : Math.round(Number(v)));
+  const w = parseDim(input && input.w);
+  const h = parseDim(input && input.h);
+  if (!Number.isFinite(w) || !Number.isFinite(h)) {
+    return { ok: false, field: "dims", error: "Enter a width and a height in pixels." };
+  }
+  if (w < 1 || h < 1 || w > 10000 || h > 10000) {
+    return { ok: false, field: "dims", error: "Width and height must be between 1 and 10,000 px." };
+  }
+  const all = allPresets();
+  const sameName = all.find((p) => p.label.toLowerCase() === name.toLowerCase());
+  if (sameName) return { ok: false, field: "label", error: `A preset named “${sameName.label}” already exists.` };
+  const sameDims = all.find((p) => p.w === w && p.h === h);
+  if (sameDims) return { ok: false, field: "dims", error: `Those dimensions already match “${sameDims.label}”.` };
+  if (state.customPresets.length >= MAX_CUSTOM_PRESETS) {
+    return { ok: false, field: "label", error: `You can keep up to ${MAX_CUSTOM_PRESETS} custom presets. Remove one first.` };
+  }
+  let id;
+  do {
+    id = `cp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  } while (all.some((p) => p.id === id));
+  const preset = { id, group: "My presets", label: name, short: name, w, h, custom: true };
+  state.customPresets.push(preset);
+  persistCustomPresets(state.customPresets);
+  return { ok: true, preset };
+}
+
+function removeCustomPreset(id) {
+  const idx = state.customPresets.findIndex((p) => p.id === id);
+  if (idx < 0) return false;
+  state.customPresets.splice(idx, 1);
+  persistCustomPresets(state.customPresets);
+  return true;
+}
+
+/* ----------------------------------------------------- dimension / format --- */
+
+function fitInside(ow, oh, bw, bh, noUpscale) {
+  if (noUpscale && ow <= bw && oh <= bh) return { w: ow, h: oh };
+  if (bw * oh <= bh * ow) {
+    const nh = Math.max(1, Math.floor((oh * bw + Math.floor(ow / 2)) / ow));
+    return { w: bw, h: nh };
+  }
+  const nw = Math.max(1, Math.floor((ow * bh + Math.floor(oh / 2)) / oh));
+  return { w: nw, h: bh };
+}
+
+function estimateDims(item, s) {
+  const bw = s.width;
+  const bh = s.height;
+  const ow = item.width;
+  const oh = item.height;
+  if (!ow || !oh) return { w: bw, h: bh };
+  const inside = ow <= bw && oh <= bh;
+  if (s.mode === "fill") return s.noUpscale && inside ? { w: ow, h: oh } : { w: bw, h: bh };
+  if (s.mode === "pad") return { w: bw, h: bh };
+  return fitInside(ow, oh, bw, bh, s.noUpscale);
+}
+
+/* The Rust backend preserves GIF/BMP for "original"; mirror that here. */
+function outputFormatFor(item, s) {
+  if (s.format !== "original") return s.format;
+  const ext = (item.ext || extOf(item.name)).toLowerCase();
+  if (ext === "jpg" || ext === "jpeg") return "jpeg";
+  if (ext === "png") return "png";
+  if (ext === "webp") return "webp";
+  if (ext === "gif") return "gif";
+  if (ext === "bmp") return "bmp";
+  return "png";
+}
+
+function extForFormat(fmt) {
+  return fmt === "jpeg" ? "jpg" : fmt;
+}
+
+function outputName(item, est, fmt) {
+  const stem = String(item.name || "image").replace(/\.[^.]+$/, "") || "image";
+  return `${stem}-${est.w}x${est.h}.${extForFormat(fmt)}`;
+}
+
+function isStale(item) {
+  return item.status === "done" && !!item.outSig && item.outSig !== signature();
+}
+
+function freshItems() {
+  return state.items.filter((it) => it.status === "done" && it.out && !isStale(it));
+}
+
+function selectedItem() {
+  return state.items.find((it) => it.id === state.view.selectedId) || null;
+}
+
+function fixSelection() {
+  const sel = state.view.selectedId;
+  if (sel && state.items.some((it) => it.id === sel)) return;
+  const next = state.items.find((it) => it.width > 0) || state.items[0] || null;
+  state.view.selectedId = next ? next.id : null;
+}
+
+/* ------------------------------------------------------------- rendering --- */
+
+function presetOptionsHTML(custom = []) {
+  const groups = [...new Set(PRESETS.map((p) => p.group))];
+  const customGroup = custom.length
+    ? `<optgroup label="My presets">${custom.map((p) => `<option value="${esc(p.id)}">${esc(p.label)} - ${p.w}x${p.h}</option>`).join("")}</optgroup>`
+    : "";
+  return `<option value="">Custom size</option>${customGroup}${groups
+    .map((g) => `<optgroup label="${esc(g)}">${PRESETS.filter((p) => p.group === g).map((p) => `<option value="${esc(p.id)}">${esc(p.label)} - ${p.w}x${p.h}</option>`).join("")}</optgroup>`)
+    .join("")}`;
+}
+
+function syncControls() {
+  const s = state.settings;
+  const resizable = state.items.filter((it) => it.width > 0);
+  const fresh = freshItems();
+
+  const syncDim = (el, v) => {
+    if (document.activeElement === el) {
+      const raw = String(el.value).trim();
+      if (raw === "") return;
+      const n = Number(raw);
+      if (Number.isFinite(n) && Math.round(n) === v) return;
+    }
+    el.value = String(v);
+  };
+  syncDim(els.targetWidth, s.width);
+  syncDim(els.targetHeight, s.height);
+  els.noUpscale.checked = s.noUpscale;
+
+  if (document.activeElement !== els.qualityRange) els.qualityRange.value = String(s.quality);
+  els.qualityRange.disabled = s.format === "png";
+  els.qualityRange.style.setProperty("--pct", (((s.quality - 10) / 90) * 100).toFixed(1) + "%");
+  els.qualityValue.textContent = `${s.quality}%`;
+  els.qualityField.classList.toggle("is-off", s.format === "png");
+  els.formatLabel.textContent = FORMAT_LABEL[s.format] || s.format;
+
+  const sig = state.customPresets.map((p) => `${p.id}:${p.label}:${p.w}:${p.h}`).join("|");
+  if (sig !== presetSig) {
+    els.presetSelect.innerHTML = presetOptionsHTML(state.customPresets);
+    presetSig = sig;
+  }
+  const match = allPresets().find((p) => p.w === s.width && p.h === s.height);
+  els.presetSelect.value = match ? match.id : "";
+
+  const curCustom = state.customPresets.find((p) => p.w === s.width && p.h === s.height);
+  els.deletePreset.hidden = !curCustom;
+  if (curCustom) {
+    els.deletePreset.dataset.presetId = curCustom.id;
+    els.deletePreset.title = `Delete custom preset “${curCustom.label}”`;
+    els.deletePreset.setAttribute("aria-label", `Delete custom preset ${curCustom.label}`);
   } else {
-    els.statSavedLabel.textContent = "Saved";
-    els.statSaved.textContent = "—";
-    els.savedTile.classList.remove("neg");
+    delete els.deletePreset.dataset.presetId;
+    els.deletePreset.title = "Delete this custom preset";
+    els.deletePreset.setAttribute("aria-label", "Delete this custom preset");
   }
 
-  // Queue header
-  const parts = [];
-  if (done.length) parts.push(done.length + " done");
-  if (working.length) parts.push(working.length + " resizing");
-  if (queued.length) parts.push(queued.length + " waiting");
-  if (failed.length) parts.push(failed.length + " failed");
-  els.queueMeta.textContent = total ? parts.join(" · ") : "Nothing queued yet";
-  els.queueCount.textContent = total + (total === 1 ? " image" : " images");
-
-  // Empty state + action buttons
-  els.emptyState.hidden = total > 0;
-  els.resizeBtn.disabled = resizing || !valid.length;
-  els.clearBtn.disabled = resizing || !total;
-}
-
-function chipFor(item) {
-  if (item.status === "done") return ["done", "Done"];
-  if (item.status === "error") return ["err", "Error"];
-  if (item.status === "working") return ["work", "Resizing…"];
-  return ["queued", "Queued"];
-}
-
-function renderList() {
-  ensurePreviewSelection();
-  const frag = document.createDocumentFragment();
-
-  items.forEach((item) => {
-    const li = document.createElement("li");
-    li.className = "row" + (item.error ? " has-error" : "");
-    if (item === previewItem) li.setAttribute("aria-current", "true");
-
-    const tile = document.createElement("div");
-    tile.className = "th " + thumbClass(item.name);
-    if (!item.error && item.thumb) {
-      const mode = modeValue();
-      const img = document.createElement("img");
-      img.className = "thumbimg";
-      img.src = item.thumb;
-      img.alt = "";
-      img.style.objectFit = mode === "fill" ? "cover" : "contain";
-      tile.appendChild(img);
-      if (mode === "pad") {
-        tile.style.background =
-          "repeating-conic-gradient(var(--checker-a) 0% 25%, var(--checker-b) 0% 50%) 0 0 / 12px 12px";
-      }
-      tile.setAttribute("role", "button");
-      tile.setAttribute("tabindex", "0");
-      tile.setAttribute("aria-label", "Preview " + item.name);
-      tile.title = "Show " + item.name + " in the preview";
-      tile.addEventListener("click", () => selectPreview(item));
-      tile.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          selectPreview(item);
-        }
-      });
-    } else {
-      tile.textContent = extOf(item.name);
-      tile.setAttribute("aria-hidden", "true");
+  els.app.querySelectorAll("button[data-mode]").forEach((btn) => {
+    const active = btn.dataset.mode === s.mode;
+    btn.classList.toggle("is-active", active);
+    btn.setAttribute("aria-checked", active ? "true" : "false");
+  });
+  const seg = els.app.querySelector(".seg");
+  if (seg) {
+    const btns = Array.from(seg.querySelectorAll("button[data-mode]"));
+    const idx = btns.findIndex((b) => b.dataset.mode === s.mode);
+    if (idx >= 0) {
+      seg.style.setProperty("--i", String(idx));
+      seg.style.setProperty("--n", String(btns.length));
     }
-    li.appendChild(tile);
+  }
 
-    const main = document.createElement("div");
-    main.className = "rmain";
-
-    const name = document.createElement("div");
-    name.className = "nm";
-    name.textContent = item.name;
-    name.title = item.path || item.name;
-    main.appendChild(name);
-
-    const meta = document.createElement("div");
-    meta.className = "mt" + (item.error ? " err" : "");
-    if (item.error) {
-      meta.textContent = item.error;
-      meta.title = item.error;
-    } else if (item.status === "done" && item.newWidth) {
-      meta.innerHTML =
-        escapeHtml(item.width + "×" + item.height + " (" + fmtBytes(item.bytes) + ")") +
-        ' <span class="ar">→</span> <span class="nw">' +
-        escapeHtml(item.newWidth + "×" + item.newHeight + " (" + fmtBytes(item.outputBytes) + ")") +
-        "</span>";
-    } else {
-      const p = previewDims(item);
-      meta.innerHTML = p
-        ? escapeHtml(item.width + "×" + item.height + " (" + fmtBytes(item.bytes) + ")") +
-          ' <span class="ar">→</span> <span class="nw">' +
-          escapeHtml(p[0] + "×" + p[1]) +
-          "</span>"
-        : "—";
-    }
-    main.appendChild(meta);
-
-    if (item.status === "done" && item.output) {
-      const out = document.createElement("div");
-      out.className = "out";
-      out.textContent = item.output;
-      out.title = item.output;
-      main.appendChild(out);
-    }
-    li.appendChild(main);
-
-    const [cls, label] = chipFor(item);
-    const chip = document.createElement("span");
-    chip.className = "sc " + cls;
-    chip.textContent = label;
-    li.appendChild(chip);
-
-    frag.appendChild(li);
+  els.app.querySelectorAll("button[data-format]").forEach((btn) => {
+    const active = btn.dataset.format === s.format;
+    btn.classList.toggle("is-active", active);
+    btn.setAttribute("aria-pressed", active ? "true" : "false");
   });
 
-  els.itemList.replaceChildren(frag);
-  renderStats();
-  syncPreview();
+  els.aspectLock.classList.toggle("is-on", state.aspectLock);
+  els.aspectLock.setAttribute("aria-pressed", String(state.aspectLock));
+  els.aspectLock.setAttribute("aria-label", state.aspectLock ? "Unlock aspect ratio" : "Lock aspect ratio");
+  els.aspectLock.title = state.aspectLock
+    ? "Aspect ratio locked — editing one size updates the other"
+    : "Lock aspect ratio";
+  els.lockIconUse.setAttribute("href", state.aspectLock ? "#i-lock" : "#i-lock-open");
+  els.lockState.textContent = state.aspectLock ? "Locked" : "Unlocked";
+
+  els.app.querySelectorAll(".zoom-seg [data-zoom]").forEach((btn) => {
+    const active = btn.dataset.zoom === state.view.zoom;
+    btn.classList.toggle("is-active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  });
+
+  els.app.classList.toggle("is-resizing", state.resizing);
+  els.app.classList.toggle("has-items", state.items.length > 0);
+  els.app.classList.toggle("has-outputs", fresh.length > 0);
+  els.app.dataset.mode = s.mode;
+  els.app.dataset.format = s.format;
+
+  els.resizeBtn.disabled = state.resizing || !resizable.length;
+  els.actionLabel.textContent = state.resizing
+    ? "Resizing…"
+    : resizable.length
+      ? `Resize ${resizable.length} image${resizable.length === 1 ? "" : "s"}`
+      : "Resize all";
+  const clearDisabled = state.resizing || !state.items.length;
+  els.app.querySelectorAll('[data-action="clear"]').forEach((b) => {
+    b.disabled = clearDisabled;
+  });
 }
 
-/* ---------- preview pane + thumbnails ---------- */
+function renderCounts() {
+  const valid = state.items.filter((it) => it.width > 0);
+  const totalOrig = valid.reduce((a, it) => a + (it.bytes || 0), 0);
+  const fresh = freshItems();
+  const freshOrig = fresh.reduce((a, it) => a + (it.bytes || 0), 0);
+  const totalNew = fresh.reduce((a, it) => a + (it.out ? it.out.bytes || 0 : 0), 0);
+  const saved = freshOrig - totalNew;
+  const savedPct = freshOrig ? Math.round((Math.abs(saved) / freshOrig) * 100) : 0;
+  const grew = saved < 0;
 
-let previewItem = null;
-let lastPreviewMode = null;
+  let progressPct = 0;
+  if (state.resizing && state.progress.total) {
+    progressPct = Math.round((state.progress.index / state.progress.total) * 100);
+  } else if (state.items.length && fresh.length && fresh.length === valid.length) {
+    progressPct = 100;
+  }
+
+  els.freshCount.textContent = String(fresh.length);
+  els.totalCount.textContent = String(state.items.length);
+
+  els.statBefore.textContent = fmtBytes(totalOrig);
+  els.statBeforeSub.textContent = `${state.items.length} image${state.items.length === 1 ? "" : "s"}`;
+  els.statAfter.textContent = fresh.length ? fmtBytes(totalNew) : "—";
+  els.statAfterSub.textContent = fresh.length ? `${fresh.length} resized` : "Awaiting resize";
+  els.savedTile.classList.toggle("neg", grew && fresh.length > 0);
+  els.statSavedLabel.textContent = fresh.length && grew ? "Grew" : "Saved";
+  els.statSaved.textContent = fresh.length ? fmtBytes(Math.abs(saved)) : "—";
+  els.statSavedSub.textContent = fresh.length
+    ? `${savedPct}% ${grew ? "larger" : "smaller"}`
+    : "Resize to see savings";
+
+  const bar = els.app.querySelector(".top-progress span");
+  if (bar) bar.style.width = progressPct + "%";
+}
+
+function queueItemHTML(item, i, current) {
+  const s = state.settings;
+  const stale = isStale(item);
+  const st = item.status;
+  const fmt = outputFormatFor(item, s);
+  const est = estimateDims(item, s);
+  const resizable = item.width > 0;
+  const chipKey = st === "done" ? (stale ? "stale" : "done") : st;
+  const chipText = { done: "Done", stale: "Outdated", queued: "Queued", working: "Resizing", error: "Error" }[chipKey] || "Queued";
+  const chipIcon = { done: "check", stale: "refresh", queued: "clock", working: "loader", error: "alert" }[chipKey] || "clock";
+  const isNew = !seenIds.has(item.id);
+  if (isNew) seenIds.add(item.id);
+
+  const ext = (item.ext || extOf(item.name) || "img").toUpperCase().slice(0, 4);
+  const thumbState = item.thumbState || "idle";
+  const thumb = item.thumb
+    ? `<img src="${esc(item.thumb)}" alt="" loading="lazy" draggable="false" />`
+    : resizable && (thumbState === "idle" || thumbState === "loading")
+      ? `<span class="qi-ph"></span>`
+      : `<span class="qi-ext">${esc(ext || "IMG")}</span>`;
+
+  let origText = "";
+  let newText = "";
+  let subText = "";
+  let subTone = "";
+  if (!resizable) {
+    origText = "Unreadable file";
+    subText = item.error || "Not a readable image";
+    subTone = "err";
+  } else {
+    origText = `${item.width}×${item.height} · ${fmtBytes(item.bytes)}`;
+    if (st === "error") {
+      subText = item.error || "Resize failed";
+      subTone = "err";
+    } else if (st === "done" && item.out) {
+      const delta = (item.bytes || 0) - (item.out.bytes || 0);
+      const p = item.bytes ? Math.round((Math.abs(delta) / item.bytes) * 100) : 0;
+      newText = `${item.out.width}×${item.out.height} · ${fmtBytes(item.out.bytes)}`;
+      if (stale) {
+        subText = "Settings changed — resize again to refresh";
+        subTone = "warn";
+      } else {
+        subText = `${item.out.name} · ${delta >= 0 ? `saved ${p}%` : `grew ${p}%`}`;
+        subTone = delta >= 0 ? "good" : "warn";
+      }
+    } else if (st === "working") {
+      newText = `${est.w}×${est.h}`;
+      subText = state.resizing ? "Resizing now…" : "Waiting in line";
+      subTone = "busy";
+    } else {
+      newText = `${est.w}×${est.h}`;
+      subText = `Ready · ${fmtDetail(fmt, s)}`;
+    }
+  }
+
+  return `<li class="qi${isNew ? " is-new" : ""}" data-id="${esc(item.id)}" data-status="${esc(st)}"${stale ? ' data-stale="1"' : ""}${current ? ' data-current="1" aria-current="true"' : ""}${!resizable ? ' data-failed="1"' : ""} style="--i:${i}">
+    <button class="qi-pick" type="button" data-action="select" data-id="${esc(item.id)}" aria-label="Preview ${esc(item.name)}" title="Preview ${esc(item.name)}">
+      <span class="qi-thumb">${thumb}<span class="qi-spin" aria-hidden="true">${icon("loader", 18, "spin")}</span></span>
+    </button>
+    <div class="qi-body">
+      <div class="qi-top">
+        <span class="qi-name" title="${esc(item.name)}">${esc(item.name)}</span>
+        <span class="qi-chip" data-chip="${esc(chipKey)}">${icon(chipIcon, 11, chipKey === "working" ? "spin" : "")}<span>${esc(chipText)}</span></span>
+      </div>
+      <div class="qi-dims">
+        <span class="qi-orig">${esc(origText)}</span>
+        ${newText ? `<span class="qi-arrow" aria-hidden="true">${icon("arrow-right", 12)}</span><span class="qi-new">${esc(newText)}</span>` : ""}
+      </div>
+      ${subText ? `<div class="qi-sub" data-tone="${esc(subTone)}">${esc(subText)}</div>` : ""}
+    </div>
+    <div class="qi-acts">
+      <button class="qi-act qi-remove" type="button" data-action="remove" data-id="${esc(item.id)}" title="Remove ${esc(item.name)}" aria-label="Remove ${esc(item.name)}">${icon("x", 16)}</button>
+    </div>
+  </li>`;
+}
+
+function renderQueue() {
+  let html;
+  if (!state.items.length) {
+    html = `<li class="qempty"><span class="qe-ic">${icon("images", 18)}</span><span class="qe-txt"><b>Nothing queued yet</b><span>Added images appear here with before → after sizes.</span></span></li>`;
+  } else {
+    html = state.items.map((it, i) => queueItemHTML(it, i, it.id === state.view.selectedId)).join("");
+  }
+  const scrollLeft = els.filmList.scrollLeft;
+  els.filmList.innerHTML = html;
+  els.filmList.scrollLeft = scrollLeft;
+}
+
+let lastStageId = null;
+
+function renderStage() {
+  const item = selectedItem();
+  if (!item) {
+    els.stageEmpty.hidden = false;
+    els.pvWrap.hidden = true;
+    els.pvLoading.hidden = true;
+    els.pvError.hidden = true;
+    els.selName.textContent = "No image selected";
+    els.selMeta.textContent = "—";
+    lastStageId = null;
+    return;
+  }
+  if (!item.width || !item.height) {
+    els.stageEmpty.hidden = true;
+    els.pvWrap.hidden = true;
+    els.pvLoading.hidden = true;
+    els.pvError.hidden = false;
+    els.pvErrorText.textContent = item.error || "Not a readable image";
+    els.selName.textContent = item.name;
+    els.selMeta.textContent = "Unreadable image";
+    lastStageId = null;
+    return;
+  }
+
+  const s = state.settings;
+  const est = estimateDims(item, s);
+  const fmt = outputFormatFor(item, s);
+  const flow = `${item.width}×${item.height} → ${est.w}×${est.h}`;
+  els.selName.textContent = item.name;
+  els.selMeta.textContent = flow;
+
+  const thumbState = item.thumbState || "idle";
+  if (!item.thumb) {
+    els.stageEmpty.hidden = true;
+    els.pvWrap.hidden = true;
+    if (thumbState === "failed" || thumbState === "done") {
+      els.pvLoading.hidden = true;
+      els.pvError.hidden = false;
+      els.pvErrorText.textContent = "Preview unavailable for this file";
+    } else {
+      els.pvError.hidden = true;
+      els.pvLoading.hidden = false;
+    }
+    lastStageId = null;
+    return;
+  }
+
+  els.stageEmpty.hidden = true;
+  els.pvError.hidden = true;
+  els.pvLoading.hidden = true;
+  els.pvWrap.hidden = false;
+
+  const cs = getComputedStyle(els.stageSlot);
+  let availW = els.stageSlot.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0) - 16;
+  let availH = els.stageSlot.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0) - 16;
+  if (!(availW > 60)) availW = 620;
+  if (!(availH > 60)) availH = 400;
+
+  const zoom = state.view.zoom;
+  let fw;
+  let fh;
+  if (zoom === "100") {
+    fw = est.w;
+    fh = est.h;
+  } else {
+    const k = Math.min(availW / est.w, availH / est.h);
+    fw = est.w * k;
+    fh = est.h * k;
+  }
+  fw = Math.max(20, Math.floor(fw));
+  fh = Math.max(20, Math.floor(fh));
+
+  els.pvWrap.dataset.zoom = zoom;
+  els.pvFrame.dataset.mode = s.mode;
+  els.pvFrame.dataset.format = fmt;
+  els.pvFrame.style.width = `${fw}px`;
+  els.pvFrame.style.height = `${fh}px`;
+  if (els.pvImg.getAttribute("src") !== item.thumb) {
+    els.pvImg.src = item.thumb;
+  }
+  els.pvImg.alt = `Output preview of ${item.name}`;
+
+  const busy = item.status === "working" || (state.resizing && item.status === "queued");
+  const stale = isStale(item);
+  els.pvBusy.hidden = !busy;
+  els.pvStale.hidden = !(stale && !busy);
+
+  if (lastStageId !== item.id) {
+    els.pvFrame.classList.remove("pv-enter");
+    void els.pvFrame.offsetWidth;
+    els.pvFrame.classList.add("pv-enter");
+    lastStageId = item.id;
+  }
+}
+
+function renderAll() {
+  syncControls();
+  renderCounts();
+  renderQueue();
+  renderStage();
+}
+
+let renderQueued = false;
+function scheduleRender() {
+  if (renderQueued) return;
+  renderQueued = true;
+  requestAnimationFrame(() => {
+    renderQueued = false;
+    renderAll();
+  });
+}
+
+let stageQueued = false;
+function scheduleStageRender() {
+  if (stageQueued) return;
+  stageQueued = true;
+  requestAnimationFrame(() => {
+    stageQueued = false;
+    renderStage();
+  });
+}
+
+/* -------------------------------------------------------------- pickers --- */
+
+function normalizeDialogResult(res) {
+  const out = [];
+  const push = (v) => {
+    if (typeof v === "string" && v) out.push(v);
+    else if (v && typeof v === "object" && typeof v.path === "string" && v.path) out.push(v.path);
+  };
+  if (Array.isArray(res)) res.forEach(push);
+  else push(res);
+  return out;
+}
+
+async function openNativeDialog(options) {
+  const res = await invoke("plugin:dialog|open", { options });
+  return normalizeDialogResult(res);
+}
+
+async function pickImages() {
+  try {
+    const paths = await openNativeDialog({
+      title: "Add images",
+      multiple: true,
+      directory: false,
+      filters: [{ name: "Images", extensions: ["jpg", "jpeg", "png", "webp", "gif", "bmp"] }],
+    });
+    if (paths.length) await addPaths(paths);
+  } catch (err) {
+    toast("Could not open the file picker", "err");
+  }
+}
+
+async function pickFolder() {
+  try {
+    const paths = await openNativeDialog({
+      title: "Add a folder",
+      multiple: true,
+      directory: true,
+    });
+    if (paths.length) await addPaths(paths);
+  } catch (err) {
+    toast("Could not open the folder picker", "err");
+  }
+}
+
+async function pickOutputDir() {
+  try {
+    const paths = await openNativeDialog({
+      title: "Choose output folder",
+      multiple: false,
+      directory: true,
+    });
+    if (paths.length) els.outputDir.value = paths[0];
+  } catch (err) {
+    toast("Could not open the folder picker", "err");
+  }
+}
+
+/* --------------------------------------------------------------- adding --- */
+
 let thumbQueue = [];
 let thumbActive = 0;
 
-function ensurePreviewSelection() {
-  if (previewItem && items.includes(previewItem) && !previewItem.error) return;
-  previewItem = items.find((it) => !it.error) || null;
-}
-
-function selectPreview(item) {
-  if (!item || item.error) return;
-  previewItem = item;
-  renderList();
-}
-
-function setEmptyText(title, sub) {
-  const b = els.previewEmpty && els.previewEmpty.querySelector("b");
-  const s = els.previewEmpty && els.previewEmpty.querySelector("span");
-  if (b) b.textContent = title;
-  if (s) s.textContent = sub;
-}
-
-function fitPreviewCanvas(dims, capAtActual) {
-  const stage = els.previewStage;
-  if (!stage || !els.previewCanvas) return;
-  const cs = getComputedStyle(stage);
-  const availW = stage.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
-  const availH = stage.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0);
-  if (availW <= 0 || availH <= 0) return;
-  const w = dims && dims[0] > 0 ? dims[0] : 3;
-  const h = dims && dims[1] > 0 ? dims[1] : 2;
-  let scale = Math.min(availW / w, availH / h);
-  if (capAtActual) {
-    // Never display the image larger than its actual pixels: cap at the
-    // output size (dims) and at the thumbnail's natural size when loaded.
-    // Upscaling past either point only blurs.
-    scale = Math.min(scale, 1);
-    const nw = els.previewImg ? els.previewImg.naturalWidth : 0;
-    const nh = els.previewImg ? els.previewImg.naturalHeight : 0;
-    if (nw > 0 && nh > 0) scale = Math.min(scale, nw / w, nh / h);
-  }
-  els.previewCanvas.style.width = Math.max(1, Math.floor(w * scale)) + "px";
-  els.previewCanvas.style.height = Math.max(1, Math.floor(h * scale)) + "px";
-  els.previewCanvas.style.setProperty("--ar", String(w / h));
-}
-
-function refreshPreview() {
-  const canvas = els.previewCanvas;
-  if (!canvas) return;
-  if (!previewItem) {
-    els.previewTitle.textContent = "No image selected";
-    els.previewCaption.textContent = "Add images to preview the result.";
-    els.previewImg.removeAttribute("src");
-    canvas.className = "pcanvas fit is-empty";
-    setEmptyText("No preview yet", "Add images and click a thumbnail to see the result here.");
-    fitPreviewCanvas([3, 2]);
-    lastPreviewMode = modeValue();
-    return;
-  }
-  const item = previewItem;
-  const box = targetDims();
-  const mode = modeValue();
-  const p = previewDims(item);
-  els.previewTitle.textContent = item.name;
-  els.previewCaption.textContent = p
-    ? item.width + "×" + item.height + " → " + p[0] + "×" + p[1] +
-      " · " + (MODE_LABELS[mode] || mode) + " · box " + box.width + "×" + box.height
-    : item.name;
-  const modeChanged = lastPreviewMode !== null && lastPreviewMode !== mode;
-  lastPreviewMode = mode;
-  canvas.className =
-    "pcanvas " + mode +
-    (item.thumb ? " has-image" : " is-empty") +
-    (modeChanged && item.thumb ? " mode-anim" : "");
-  if (modeChanged && item.thumb) {
-    setTimeout(() => canvas.classList.remove("mode-anim"), 340);
-  }
-  if (item.thumb) els.previewImg.src = item.thumb;
-  else {
-    els.previewImg.removeAttribute("src");
-    setEmptyText("Loading preview…", "Preparing a reduced-size copy of " + item.name + ".");
-  }
-  fitPreviewCanvas(p || [item.width || 3, item.height || 2], true);
-}
-
-function syncPreview() {
-  ensurePreviewSelection();
-  refreshPreview();
-}
-
-function queueThumbs() {
-  items.forEach((it) => {
-    if (it.error || it.thumb || it.thumbPending) return;
-    it.thumbPending = true;
-    thumbQueue.push(it);
-  });
-  pumpThumbs();
-}
-
 function pumpThumbs() {
   while (thumbActive < 3 && thumbQueue.length) {
-    const it = thumbQueue.shift();
+    const item = thumbQueue.shift();
+    if (!state.items.includes(item)) continue;
     thumbActive++;
-    invoke("thumbnail", { path: it.path })
+    Promise.resolve()
+      .then(() => invoke("thumbnail", { path: item.path }))
       .then((url) => {
-        if (url && items.includes(it)) it.thumb = url;
+        if (!state.items.includes(item)) return;
+        if (typeof url === "string" && url) {
+          item.thumb = url;
+          item.thumbState = "done";
+        } else {
+          item.thumbState = "failed";
+        }
+        scheduleRender();
       })
-      .catch(() => {})
+      .catch(() => {
+        if (!state.items.includes(item)) return;
+        item.thumbState = "failed";
+        scheduleRender();
+      })
       .finally(() => {
-        it.thumbPending = false;
         thumbActive--;
-        if (items.includes(it)) renderList();
         pumpThumbs();
       });
   }
 }
 
-/* ---------- backend actions ---------- */
+function enqueueThumb(item) {
+  if (!item || item.width <= 0) return;
+  if (item.thumb || item.thumbState === "loading" || item.thumbState === "done" || item.thumbState === "failed") return;
+  item.thumbState = "loading";
+  thumbQueue.push(item);
+  pumpThumbs();
+}
 
 async function addPaths(paths) {
-  const clean = (paths || [])
-    .map((p) => String(p || "").trim().replace(/^"|"$/g, ""))
-    .filter(Boolean);
+  const raw = Array.isArray(paths) ? paths : [paths];
+  const clean = [];
+  for (const p of raw) {
+    if (typeof p === "string" && p.trim()) clean.push(p);
+  }
   if (!clean.length) return;
 
-  setStatus("Reading images…", "busy");
-  try {
-    const inspected = await invoke("inspect_images", { paths: clean });
-    const existing = new Set(items.map((it) => it.path));
-    inspected.forEach((r) => {
-      if (existing.has(r.path)) return;
-      existing.add(r.path);
-      items.push({
-        path: r.path,
-        name: r.name,
-        width: r.width,
-        height: r.height,
-        bytes: r.bytes,
-        error: r.error,
-        status: r.error ? "error" : "queued",
-        output: null,
-        newWidth: null,
-        newHeight: null,
-        outputBytes: null
-      });
-    });
-    if (inspected.length) {
-      setStatus("Added " + inspected.length + " image(s). One target size applies to the whole queue.", "ok");
-    } else {
-      setStatus("Nothing readable was found at those paths.", "err");
+  const existingPaths = new Set(state.items.map((it) => it.path));
+  const seenReq = new Set();
+  const request = [];
+  let skipped = 0;
+  for (const p of clean) {
+    if (existingPaths.has(p) || seenReq.has(p)) {
+      skipped++;
+      continue;
     }
-  } catch (err) {
-    setStatus("Could not read those paths: " + err, "err");
+    seenReq.add(p);
+    request.push(p);
   }
-  renderList();
-  queueThumbs();
+  if (!request.length) {
+    state.status = { text: "Those images are already in the queue", tone: "info" };
+    toast("Those images are already in the queue", "info");
+    return;
+  }
+
+  state.status = { text: "Reading images…", tone: "busy" };
+  let inspected;
+  try {
+    inspected = await invoke("inspect_images", { paths: request });
+  } catch (err) {
+    state.status = { text: "Could not read those files", tone: "err" };
+    toast("Could not read those files", "err");
+    return;
+  }
+  if (!Array.isArray(inspected)) inspected = [];
+
+  const seen = new Set(state.items.map((it) => it.path));
+  let added = 0;
+  let failed = 0;
+  const addedValid = [];
+  for (const r of inspected) {
+    if (!r || typeof r.path !== "string") continue;
+    if (seen.has(r.path)) {
+      skipped++;
+      continue;
+    }
+    seen.add(r.path);
+    const name = r.name || baseName(r.path);
+    const width = Number(r.width) || 0;
+    const height = Number(r.height) || 0;
+    const readable = width > 0 && height > 0 && !r.error;
+    const item = {
+      id: `i${++seq}`,
+      path: r.path,
+      name,
+      ext: extOf(name),
+      bytes: r.bytes != null ? Number(r.bytes) : null,
+      width: readable ? width : 0,
+      height: readable ? height : 0,
+      status: readable ? "queued" : "error",
+      error: readable ? null : (r.error || "Not a readable image"),
+      out: null,
+      outSig: null,
+      thumb: null,
+      thumbState: "idle",
+    };
+    state.items.push(item);
+    if (readable) {
+      added++;
+      addedValid.push(item);
+    } else {
+      failed++;
+    }
+  }
+
+  fixSelection();
+  renderAll();
+  for (const it of addedValid) enqueueThumb(it);
+
+  let message = "";
+  let tone = "ok";
+  if (added) {
+    const bits = [`Added ${added} image${added === 1 ? "" : "s"}`];
+    if (skipped) bits.push(`${skipped} duplicate${skipped === 1 ? "" : "s"} skipped`);
+    if (failed) bits.push(`${failed} unreadable`);
+    message = bits.join(" · ");
+    tone = failed ? "err" : "ok";
+  } else if (failed) {
+    message = `${failed} file${failed === 1 ? "" : "s"} could not be read as images`;
+    tone = "err";
+  } else if (skipped) {
+    message = "Those images are already in the queue";
+    tone = "info";
+  } else {
+    message = "Nothing image-shaped was found";
+    tone = "err";
+  }
+  state.status = { text: message, tone: tone === "ok" ? "ok" : tone };
+  if (message) toast(message, tone);
 }
+
+function removeItem(id) {
+  const idx = state.items.findIndex((it) => it.id === id);
+  if (idx < 0) return null;
+  const [item] = state.items.splice(idx, 1);
+  fixSelection();
+  renderAll();
+  return item;
+}
+
+function clearQueue() {
+  if (state.resizing) return;
+  state.items = [];
+  state.view.selectedId = null;
+  state.progress = { index: 0, total: 0 };
+  state.status = { text: "Queue cleared", tone: "info" };
+  thumbQueue = [];
+  renderAll();
+  toast("Queue cleared", "info");
+}
+
+/* -------------------------------------------------------------- resizing --- */
 
 async function resizeAll() {
-  const valid = items.filter((it) => !it.error);
-  if (!valid.length || resizing) return;
+  if (state.resizing) return;
+  const targets = state.items.filter((it) => it.width > 0);
+  if (!targets.length) {
+    toast("Add some images first", "info");
+    return;
+  }
+  const s = { ...state.settings };
+  const sig = signature();
+  state.resizing = true;
+  state.progress = { index: 0, total: targets.length };
+  state.status = { text: `Resizing 0 of ${targets.length}…`, tone: "busy" };
+  for (const it of targets) it.status = "working";
+  renderAll();
 
-  resizing = true;
-  items.forEach((it) => { if (!it.error) it.status = "working"; });
-  renderList();
-  setStatus("Resizing " + valid.length + " image(s)…", "busy");
-
+  let results;
   try {
-    const box = targetDims();
-    const results = await invoke("resize_batch", {
-      paths: valid.map((it) => it.path),
-      targetWidth: box.width,
-      targetHeight: box.height,
-      mode: modeValue(),
-      outputFormat: els.outputFormat.value,
-      quality: parseInt(els.qualityRange.value, 10) || 85,
-      dontUpscale: els.dontUpscale.checked,
-      outputDir: els.outputDir.value.trim() || null
+    results = await invoke("resize_batch", {
+      paths: targets.map((it) => it.path),
+      targetWidth: s.width,
+      targetHeight: s.height,
+      mode: s.mode,
+      outputFormat: s.format,
+      quality: s.quality,
+      dontUpscale: s.noUpscale,
+      outputDir: (els.outputDir.value || "").trim() || null,
     });
-    const byInput = new Map(results.map((r) => [r.input, r]));
-    let ok = 0;
-    let failed = 0;
-    items.forEach((it) => {
-      const r = byInput.get(it.path);
-      if (!r) return;
-      if (r.error) {
-        it.status = "error";
-        it.error = r.error;
-        failed++;
-      } else {
-        it.status = "done";
-        it.error = null;
-        it.output = r.output;
-        it.newWidth = r.new_width;
-        it.newHeight = r.new_height;
-        it.outputBytes = r.output_bytes;
-        ok++;
-      }
-    });
-    const errors = items.filter((it) => it.status === "error").length;
-    setStatus(
-      "Done — " + ok + " resized" + (errors ? ", " + errors + " failed (see rows above)" : "") + ".",
-      errors ? "err" : "ok"
-    );
   } catch (err) {
-    items.forEach((it) => { if (it.status === "working") it.status = "queued"; });
-    setStatus("Resize failed: " + err, "err");
-  } finally {
-    resizing = false;
-    items.forEach((it) => { if (it.status === "working") it.status = "queued"; });
-    renderList();
+    for (const it of targets) {
+      if (state.items.includes(it) && it.status === "working") it.status = "queued";
+    }
+    state.resizing = false;
+    state.progress = { index: 0, total: 0 };
+    state.status = { text: "Resize failed", tone: "err" };
+    renderAll();
+    toast(`Resize failed: ${(err && err.message) || err}`, "err");
+    return;
+  }
+
+  const list = Array.isArray(results) ? results : [];
+  const byInput = new Map();
+  for (const r of list) {
+    if (r && typeof r.input === "string") byInput.set(r.input, r);
+  }
+  let ok = 0;
+  let fail = 0;
+  targets.forEach((it, idx) => {
+    if (!state.items.includes(it)) return;
+    let r = byInput.get(it.path);
+    if (!r && list[idx] && (!list[idx].input || list[idx].input === it.path)) r = list[idx];
+    if (!r) r = list.find((x) => x && (x.input === it.path || (!x.input && x.name === it.name)));
+    if (r && r.output && !r.error) {
+      it.out = {
+        path: r.output,
+        name: baseName(r.output),
+        width: r.new_width ?? s.width,
+        height: r.new_height ?? s.height,
+        bytes: r.output_bytes ?? 0,
+      };
+      it.outSig = sig;
+      it.error = null;
+      it.status = "done";
+      ok++;
+    } else {
+      it.status = "error";
+      it.error = (r && r.error) || "Resize failed";
+      fail++;
+    }
+  });
+
+  state.resizing = false;
+  state.progress = { index: 0, total: 0 };
+  const message = fail
+    ? `Resized ${ok} image${ok === 1 ? "" : "s"} · ${fail} failed`
+    : `Resized ${ok} image${ok === 1 ? "" : "s"}`;
+  state.status = { text: message, tone: fail ? "err" : "ok" };
+  renderAll();
+  toast(message, fail ? "err" : "ok");
+}
+
+/* -------------------------------------------------------------- zooming --- */
+
+function setZoom(zoom) {
+  state.view.zoom = zoom === "100" ? "100" : "fit";
+  renderAll();
+}
+
+function toggleZoom() {
+  setZoom(state.view.zoom === "100" ? "fit" : "100");
+}
+
+function selectedValidList() {
+  return state.items.filter((it) => it.width > 0);
+}
+
+function navigateSelection(delta) {
+  const list = selectedValidList();
+  if (!list.length) return;
+  const idx = list.findIndex((it) => it.id === state.view.selectedId);
+  const nextIdx = idx < 0 ? (delta > 0 ? 0 : list.length - 1) : (idx + delta + list.length) % list.length;
+  state.view.selectedId = list[nextIdx].id;
+  renderAll();
+  const current = els.filmList.querySelector('[data-current="1"]');
+  if (current && typeof current.scrollIntoView === "function") {
+    current.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
 }
 
-/* ---------- window chrome ---------- */
+/* --------------------------------------------------------------- toasts --- */
+
+const TOAST_ICONS = { ok: "check-circle", info: "info", err: "alert", warn: "alert" };
+
+function toast(text, tone = "ok") {
+  while (els.toasts.children.length >= 3) els.toasts.firstElementChild.remove();
+  const el = document.createElement("div");
+  el.className = "bs-toast";
+  el.dataset.tone = tone;
+  el.innerHTML = `<span class="bs-toast-ic">${icon(TOAST_ICONS[tone] || "info", 16)}</span><span class="bs-toast-tx">${esc(text)}</span>`;
+  els.toasts.appendChild(el);
+  requestAnimationFrame(() => el.classList.add("in"));
+  setTimeout(() => {
+    el.classList.remove("in");
+    el.classList.add("out");
+    setTimeout(() => el.remove(), 320);
+  }, 3400);
+}
+
+/* -------------------------------------------------------------- palette --- */
+
+let paletteOpen = false;
+let paletteFiltered = [];
+let paletteActive = 0;
+let paletteCloseTimer = 0;
+
+function buildCommands() {
+  const s = state.settings;
+  const ready = state.items.filter((it) => it.width > 0).length;
+  const list = [
+    {
+      group: "Actions",
+      label: "Resize all images",
+      hint: state.resizing ? "already running" : ready ? `${ready} ready` : "queue empty",
+      icon: "zap",
+      kbd: "Ctrl ↵",
+      run: () => resizeAll(),
+      keys: "run start resize batch convert go",
+    },
+    {
+      group: "Actions",
+      label: "Add images…",
+      hint: "from disk",
+      icon: "image-plus",
+      kbd: "Ctrl O",
+      run: () => pickImages(),
+      keys: "open pick browse file upload",
+    },
+    {
+      group: "Actions",
+      label: "Add a folder…",
+      icon: "folder-open",
+      run: () => pickFolder(),
+      keys: "open import directory batch",
+    },
+    {
+      group: "Actions",
+      label: "New preset…",
+      hint: "save a custom size",
+      icon: "plus",
+      run: () => openPresetModal(),
+      keys: "preset size custom add new create dimensions",
+    },
+    {
+      group: "Actions",
+      label: "Clear queue",
+      icon: "trash",
+      run: () => {
+        if (!state.resizing && state.items.length) clearQueue();
+      },
+      keys: "remove reset empty delete all",
+    },
+    {
+      group: "Actions",
+      label: "Open keyboard shortcuts",
+      icon: "keyboard",
+      kbd: "?",
+      run: () => openHelp(),
+      keys: "help keys cheat sheet",
+    },
+    {
+      group: "Preview",
+      label: state.view.zoom === "100" ? "Zoom preview to fit" : "Zoom preview to 100%",
+      icon: state.view.zoom === "100" ? "zoom-out" : "zoom-in",
+      run: () => toggleZoom(),
+      keys: "zoom actual pixels scale",
+    },
+  ];
+  for (const m of MODES) {
+    list.push({
+      group: "Mode",
+      label: `Mode: ${m.label}`,
+      hint: m.id === s.mode ? "current" : m.hint,
+      icon: MODE_ICON[m.id],
+      run: () => {
+        setSetting("mode", m.id);
+        renderAll();
+      },
+      keys: `mode ${m.id} crop fit pad ${m.short}`,
+    });
+  }
+  for (const f of FORMATS) {
+    list.push({
+      group: "Format",
+      label: `Format: ${f.label}`,
+      hint: f.id === s.format ? "current" : f.hint,
+      icon: "file-image",
+      run: () => {
+        setSetting("format", f.id);
+        renderAll();
+      },
+      keys: `format ${f.id} output encode ${f.label}`,
+    });
+  }
+  for (const p of allPresets()) {
+    list.push({
+      group: "Presets",
+      label: `Preset: ${p.label}`,
+      hint: `${p.w}×${p.h}${p.custom ? " · custom" : ""}`,
+      icon: "hash",
+      run: () => {
+        applyPreset(p);
+        renderAll();
+      },
+      keys: `preset size ${p.id} ${p.short} ${p.w} ${p.h} ${p.custom ? "custom mine" : p.group}`,
+    });
+  }
+  return list;
+}
+
+function renderPaletteList() {
+  const q = els.dpInput.value.trim().toLowerCase();
+  const all = buildCommands();
+  if (!q) {
+    paletteFiltered = all;
+  } else {
+    const scored = [];
+    all.forEach((cmd, order) => {
+      const hay = `${cmd.label} ${cmd.hint || ""} ${cmd.group} ${cmd.keys || ""}`.toLowerCase();
+      const at = hay.indexOf(q);
+      if (at < 0) return;
+      const label = cmd.label.toLowerCase();
+      const score = label.startsWith(q) ? 0 : label.includes(q) ? 1 : at + 2;
+      scored.push({ cmd, score, order });
+    });
+    scored.sort((a, b) => a.score - b.score || a.order - b.order);
+    paletteFiltered = scored.map((x) => x.cmd);
+  }
+  if (paletteActive >= paletteFiltered.length) {
+    paletteActive = Math.max(0, paletteFiltered.length - 1);
+  }
+  if (!paletteFiltered.length) {
+    els.dpList.innerHTML = `<div class="dp-empty">${icon("search", 20)}<b>No matches for “${esc(els.dpInput.value)}”</b><span>Try “resize”, “webp”, “instagram” or “preset”.</span></div>`;
+    return;
+  }
+  let html = "";
+  let lastGroup = "";
+  paletteFiltered.forEach((cmd, i) => {
+    if (cmd.group !== lastGroup) {
+      html += `<div class="dp-group">${esc(cmd.group)}</div>`;
+      lastGroup = cmd.group;
+    }
+    html += `<button type="button" class="dp-item${i === paletteActive ? " is-active" : ""}" role="option" aria-selected="${i === paletteActive}" data-idx="${i}">
+      ${icon(cmd.icon, 16)}
+      <span class="dp-label">${esc(cmd.label)}</span>
+      ${cmd.hint ? `<span class="dp-hint">${esc(cmd.hint)}</span>` : ""}
+      ${cmd.kbd ? `<kbd class="kbd">${esc(cmd.kbd)}</kbd>` : ""}
+    </button>`;
+  });
+  els.dpList.innerHTML = html;
+  const act = els.dpList.querySelector(".dp-item.is-active");
+  if (act && typeof act.scrollIntoView === "function") {
+    act.scrollIntoView({ block: "nearest" });
+  }
+}
+
+function runPaletteIndex(i) {
+  const cmd = paletteFiltered[i];
+  if (!cmd) return;
+  closePalette();
+  setTimeout(() => {
+    try {
+      const ret = cmd.run();
+      if (ret && typeof ret.catch === "function") ret.catch((err) => console.error("[ByteSize]", err));
+    } catch (err) {
+      console.error("[ByteSize]", err);
+    }
+  }, 40);
+}
+
+function movePalette(delta) {
+  if (!paletteFiltered.length) return;
+  paletteActive = (paletteActive + delta + paletteFiltered.length) % paletteFiltered.length;
+  renderPaletteList();
+}
+
+function openPalette() {
+  clearTimeout(paletteCloseTimer);
+  if (helpOpen) closeHelp();
+  paletteOpen = true;
+  els.dpInput.value = "";
+  paletteActive = 0;
+  els.deckPalette.hidden = false;
+  renderPaletteList();
+  requestAnimationFrame(() => els.deckPalette.classList.add("in"));
+  setTimeout(() => {
+    if (paletteOpen) els.dpInput.focus({ preventScroll: true });
+  }, 30);
+}
+
+function closePalette() {
+  if (!paletteOpen) return;
+  paletteOpen = false;
+  els.deckPalette.classList.remove("in");
+  if (document.activeElement === els.dpInput) els.dpInput.blur();
+  paletteCloseTimer = setTimeout(() => {
+    els.deckPalette.hidden = true;
+  }, 170);
+}
+
+/* ------------------------------------------------------- preset modal ----- */
+
+let modalOpen = false;
+let modalCloseTimer = 0;
+let modalReturnFocus = null;
+
+function setPresetError(msg, field) {
+  els.pmError.textContent = msg || "";
+  els.pmError.hidden = !msg;
+  els.pmName.closest(".pm-inp").classList.toggle("is-invalid", !!msg && field === "label");
+  els.pmW.closest(".pm-inp").classList.toggle("is-invalid", !!msg && field === "dims");
+  els.pmH.closest(".pm-inp").classList.toggle("is-invalid", !!msg && field === "dims");
+  if (!msg) return;
+  if (field === "label") els.pmName.focus({ preventScroll: true });
+  else if (field === "dims") {
+    const target = String(els.pmW.value).trim() === "" ? els.pmW : String(els.pmH.value).trim() === "" ? els.pmH : els.pmW;
+    target.focus({ preventScroll: true });
+  }
+}
+
+function openPresetModal() {
+  clearTimeout(modalCloseTimer);
+  modalOpen = true;
+  modalReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  els.pmName.value = "";
+  els.pmW.value = String(state.settings.width);
+  els.pmH.value = String(state.settings.height);
+  setPresetError("");
+  els.presetModal.hidden = false;
+  requestAnimationFrame(() => els.presetModal.classList.add("in"));
+  setTimeout(() => {
+    if (!modalOpen) return;
+    els.pmName.focus({ preventScroll: true });
+    els.pmName.select();
+  }, 30);
+}
+
+function closePresetModal(restoreFocus = true) {
+  if (!modalOpen) return;
+  modalOpen = false;
+  els.presetModal.classList.remove("in");
+  modalCloseTimer = setTimeout(() => {
+    els.presetModal.hidden = true;
+  }, 180);
+  if (restoreFocus) {
+    const back = modalReturnFocus && modalReturnFocus.isConnected && modalReturnFocus.offsetParent !== null
+      ? modalReturnFocus
+      : els.app.querySelector('[data-action="newPreset"]');
+    if (back) back.focus({ preventScroll: true });
+  }
+  modalReturnFocus = null;
+}
+
+/* ----------------------------------------------------------------- help --- */
+
+let helpOpen = false;
+let helpCloseTimer = 0;
+
+function openHelp() {
+  clearTimeout(helpCloseTimer);
+  helpOpen = true;
+  els.helpModal.hidden = false;
+  requestAnimationFrame(() => els.helpModal.classList.add("in"));
+  setTimeout(() => {
+    if (!helpOpen) return;
+    const x = els.helpModal.querySelector(".bs-modal-x");
+    if (x) x.focus({ preventScroll: true });
+  }, 30);
+}
+
+function closeHelp() {
+  if (!helpOpen) return;
+  helpOpen = false;
+  els.helpModal.classList.remove("in");
+  helpCloseTimer = setTimeout(() => {
+    els.helpModal.hidden = true;
+  }, 180);
+}
+
+/* --------------------------------------------------------------- actions --- */
+
+function handleAppClick(e) {
+  const target = e.target instanceof Element ? e.target : null;
+  if (!target) return;
+
+  if (target.closest("[data-pm-close]")) {
+    closePresetModal();
+    return;
+  }
+  if (target.closest("[data-pal-close]")) {
+    closePalette();
+    return;
+  }
+  if (target.closest("[data-help-close]")) {
+    closeHelp();
+    return;
+  }
+
+  const zoomBtn = target.closest(".zoom-seg [data-zoom]");
+  if (zoomBtn) {
+    setZoom(zoomBtn.dataset.zoom);
+    return;
+  }
+  const modeBtn = target.closest("button[data-mode]");
+  if (modeBtn) {
+    setSetting("mode", modeBtn.dataset.mode);
+    renderAll();
+    return;
+  }
+  const fmtBtn = target.closest("button[data-format]");
+  if (fmtBtn) {
+    setSetting("format", fmtBtn.dataset.format);
+    renderAll();
+    return;
+  }
+
+  const actionEl = target.closest("[data-action]");
+  if (!actionEl) return;
+  if (actionEl.disabled) return;
+  const action = actionEl.dataset.action;
+  const id = actionEl.dataset.id;
+
+  switch (action) {
+    case "add":
+      pickImages();
+      return;
+    case "addFolder":
+      pickFolder();
+      return;
+    case "pickOutputDir":
+      pickOutputDir();
+      return;
+    case "resize":
+      resizeAll();
+      return;
+    case "clear":
+      if (state.items.length && !state.resizing) clearQueue();
+      return;
+    case "select": {
+      if (id && state.items.some((it) => it.id === id)) {
+        state.view.selectedId = id;
+        renderAll();
+      }
+      return;
+    }
+    case "remove": {
+      const it = removeItem(id);
+      if (it) toast(`Removed ${it.name}`, "info");
+      return;
+    }
+    case "lock":
+      toggleLock();
+      renderAll();
+      return;
+    case "help":
+      openHelp();
+      return;
+    case "reset":
+      resetSettings();
+      renderAll();
+      toast("Settings reset to defaults", "info");
+      return;
+    case "newPreset":
+      openPresetModal();
+      return;
+    case "deletePreset": {
+      const cur = state.customPresets.find((p) => p.w === state.settings.width && p.h === state.settings.height);
+      if (cur && removeCustomPreset(cur.id)) {
+        renderAll();
+        toast(`Deleted preset “${cur.label}”`, "info");
+      }
+      return;
+    }
+    default:
+      return;
+  }
+}
+
+function onDimInput(key, el) {
+  if (el.value === "") return;
+  const n = parseInt(el.value, 10);
+  if (!Number.isFinite(n)) return;
+  setSetting(key, n);
+  renderAll();
+}
+
+/* ------------------------------------------------------------ window etc --- */
 
 function getAppWindow() {
   try {
@@ -570,6 +1500,8 @@ function getAppWindow() {
   }
 }
 
+let appWindow = null;
+
 function callWindow(method) {
   if (!appWindow || typeof appWindow[method] !== "function") return;
   try {
@@ -578,24 +1510,30 @@ function callWindow(method) {
   } catch (err) {}
 }
 
+async function syncMaximized() {
+  if (!appWindow || typeof appWindow.isMaximized !== "function") return;
+  try {
+    const maximized = await appWindow.isMaximized();
+    document.documentElement.classList.toggle("is-maximized", !!maximized);
+    const label = maximized ? "Restore" : "Maximize";
+    els.winMax.title = label;
+    els.winMax.setAttribute("aria-label", label);
+  } catch (err) {}
+}
+
 function setupWindowControls() {
+  appWindow = getAppWindow();
   if (!appWindow) return;
-
   els.winMin.addEventListener("click", () => callWindow("minimize"));
-  els.winMax.addEventListener("click", () => callWindow("toggleMaximize"));
-  els.winClose.addEventListener("click", () => callWindow("close"));
-
-  const syncMaximized = async () => {
-    if (typeof appWindow.isMaximized !== "function") return;
+  els.winMax.addEventListener("click", () => {
+    if (typeof appWindow.toggleMaximize !== "function") return;
     try {
-      const maximized = await appWindow.isMaximized();
-      document.documentElement.classList.toggle("is-maximized", !!maximized);
-      const label = maximized ? "Restore" : "Maximize";
-      els.winMax.title = label;
-      els.winMax.setAttribute("aria-label", label);
+      const res = appWindow.toggleMaximize();
+      if (res && typeof res.then === "function") res.then(syncMaximized).catch(() => {});
+      else setTimeout(syncMaximized, 0);
     } catch (err) {}
-  };
-
+  });
+  els.winClose.addEventListener("click", () => callWindow("close"));
   if (typeof appWindow.onResized === "function") {
     try {
       const pending = appWindow.onResized(syncMaximized);
@@ -605,10 +1543,7 @@ function setupWindowControls() {
   syncMaximized();
 }
 
-// Show the real app version next to the name when the Tauri app API is
-// available; the static "v0.1.0" in the HTML is the fallback (plain browser).
 async function syncAppVersion() {
-  if (!els.versionBadge) return;
   try {
     const app = window.__TAURI__ && window.__TAURI__.app;
     if (app && typeof app.getVersion === "function") {
@@ -618,221 +1553,239 @@ async function syncAppVersion() {
   } catch (err) {}
 }
 
-function setupTheme() {
-  const root = document.documentElement;
+/* ----------------------------------------------------------- drag & drop --- */
 
-  const apply = (theme, persist) => {
-    const light = theme === "light";
-    if (light) root.dataset.theme = "light";
-    else delete root.dataset.theme;
+let dragDepth = 0;
 
-    const label = light ? "Dark" : "Light";
-    const tip = light ? "Switch to dark mode" : "Switch to light mode";
-    els.themeLabel.textContent = label;
-    els.themeToggle.title = tip;
-    els.themeToggle.setAttribute("aria-label", tip);
-    els.themeToggle.setAttribute("aria-pressed", String(light));
+function setDragging(on) {
+  document.documentElement.classList.toggle("bs-dragging", !!on);
+}
 
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", light ? "#f8fcfa" : "#090b0d");
-
-    if (persist) {
-      try {
-        localStorage.setItem(THEME_KEY, light ? "light" : "dark");
-      } catch (err) {}
-    }
-  };
-
-  apply(root.dataset.theme === "light" ? "light" : "dark", false);
-  els.themeToggle.addEventListener("click", () => {
-    const next = root.dataset.theme === "light" ? "dark" : "light";
-    apply(next, true);
+function setupHtmlDragDrop() {
+  window.addEventListener("dragenter", (e) => {
+    if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes("Files")) return;
+    e.preventDefault();
+    dragDepth++;
+    setDragging(true);
+  });
+  window.addEventListener("dragover", (e) => {
+    if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes("Files")) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+  });
+  window.addEventListener("dragleave", () => {
+    if (!dragDepth) return;
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0) setDragging(false);
+  });
+  window.addEventListener("drop", (e) => {
+    if (!e.dataTransfer) return;
+    e.preventDefault();
+    dragDepth = 0;
+    setDragging(false);
   });
 }
 
-function setupDragDrop() {
-  const unavailable = () =>
-    setStatus("Drag-and-drop unavailable in this context.", "busy");
-
-  if (!appWindow || typeof appWindow.onDragDropEvent !== "function") {
-    unavailable();
-    return;
-  }
-
+function setupNativeDragDrop() {
+  if (!appWindow || typeof appWindow.onDragDropEvent !== "function") return;
   try {
     const pending = appWindow.onDragDropEvent((event) => {
-      const p = event.payload || {};
-      if (p.type === "over" || p.type === "enter") {
-        els.dropzone.classList.add("dragging");
-      } else if (p.type === "leave") {
-        els.dropzone.classList.remove("dragging");
-      } else if (p.type === "drop") {
-        els.dropzone.classList.remove("dragging");
-        addPaths(p.paths || []);
+      const payload = event && event.payload ? event.payload : event;
+      const p = payload || {};
+      const type = p.type || "";
+      if (type === "over" || type === "enter") {
+        setDragging(true);
+      } else if (type === "leave") {
+        setDragging(false);
+      } else if (type === "drop") {
+        setDragging(false);
+        if (Array.isArray(p.paths) && p.paths.length) addPaths(p.paths);
       }
     });
-    if (pending && typeof pending.catch === "function") pending.catch(unavailable);
-  } catch (err) {
-    unavailable();
+    if (pending && typeof pending.catch === "function") pending.catch(() => {});
+  } catch (err) {}
+}
+
+/* -------------------------------------------------------------- keyboard --- */
+
+function isTypingTarget(el) {
+  return !!el && (
+    el.tagName === "INPUT" ||
+    el.tagName === "TEXTAREA" ||
+    el.tagName === "SELECT" ||
+    el.isContentEditable
+  );
+}
+
+function onGlobalKeydown(e) {
+  const ae = document.activeElement;
+  const typing = isTypingTarget(ae);
+  const mod = e.ctrlKey || e.metaKey;
+  const key = e.key.toLowerCase();
+
+  if (mod && key === "o") {
+    e.preventDefault();
+    if (!modalOpen) {
+      if (paletteOpen) closePalette();
+      pickImages();
+    }
+    return;
+  }
+  if (mod && e.key === "Enter") {
+    e.preventDefault();
+    if (!modalOpen && !paletteOpen) resizeAll();
+    return;
+  }
+  if (mod && key === "k") {
+    e.preventDefault();
+    if (modalOpen) return;
+    openPalette();
+    return;
+  }
+  if (e.key === "Escape") {
+    if (modalOpen) {
+      e.preventDefault();
+      closePresetModal();
+      return;
+    }
+    if (paletteOpen) {
+      e.preventDefault();
+      closePalette();
+      return;
+    }
+    if (helpOpen) {
+      e.preventDefault();
+      closeHelp();
+    }
+    return;
+  }
+  if (typing || mod || e.altKey) return;
+  if (e.key === "?") {
+    e.preventDefault();
+    if (!paletteOpen) openHelp();
+    return;
+  }
+  if (key === "z") {
+    e.preventDefault();
+    toggleZoom();
+    return;
+  }
+  if (e.key === "ArrowLeft") {
+    e.preventDefault();
+    navigateSelection(-1);
+    return;
+  }
+  if (e.key === "ArrowRight") {
+    e.preventDefault();
+    navigateSelection(1);
   }
 }
 
-/* ---------- panel split (preview / queue) ---------- */
+/* ------------------------------------------------------------------ init --- */
 
-const LAYOUT_KEY = "bytesize.layout";
-let layout = { queueW: null, queueCollapsed: false };
-
-function clampQueueWidth(w) {
-  const mainW = els.mainCol ? els.mainCol.clientWidth : 0;
-  const max = Math.max(180, mainW - 260);
-  return Math.round(Math.min(max, Math.max(180, w)));
-}
-
-function saveLayout() {
+function observeStage() {
+  if (typeof ResizeObserver === "undefined" || !els.stageSlot) return;
   try {
-    localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout));
+    const ro = new ResizeObserver(() => scheduleStageRender());
+    ro.observe(els.stageSlot);
   } catch (err) {}
+  window.addEventListener("resize", scheduleStageRender);
 }
 
-function applyLayout() {
-  if (!els.mainCol || !els.queuePanel || !els.panelSplitter) return;
-
-  if (layout.queueW == null) els.mainCol.style.removeProperty("--queue-w");
-  else els.mainCol.style.setProperty("--queue-w", layout.queueW + "px");
-
-  els.queuePanel.classList.toggle("rail", layout.queueCollapsed);
-  els.panelSplitter.classList.toggle("split-hidden", layout.queueCollapsed);
-
-  els.queueCollapse.textContent = layout.queueCollapsed ? "»" : "Collapse";
-  els.queueCollapse.setAttribute("aria-expanded", String(!layout.queueCollapsed));
-  els.queueCollapse.setAttribute("aria-label", layout.queueCollapsed ? "Expand queue panel" : "Collapse queue panel to thumbnails");
-  els.queueCollapse.title = layout.queueCollapsed ? "Expand queue panel" : "Collapse queue to thumbnails";
-
-  const w = layout.queueW != null && !layout.queueCollapsed
-    ? layout.queueW
-    : Math.round(els.queuePanel.getBoundingClientRect().width);
-  els.panelSplitter.setAttribute("aria-valuenow", String(w));
-  els.panelSplitter.setAttribute("aria-valuemax", String(clampQueueWidth(100000)));
-  els.panelSplitter.setAttribute("aria-valuetext", "Queue panel " + w + " pixels wide");
-  requestAnimationFrame(() => refreshPreview());
-}
-
-function setupPanelLayout() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(LAYOUT_KEY) || "null");
-    if (saved && typeof saved === "object") {
-      layout.queueCollapsed = !!saved.queueCollapsed;
-      if (typeof saved.queueW === "number" && saved.queueW > 0) layout.queueW = clampQueueWidth(saved.queueW);
+function setupOverlays() {
+  els.dpInput.addEventListener("input", () => {
+    if (!paletteOpen) return;
+    paletteActive = 0;
+    renderPaletteList();
+  });
+  els.dpInput.addEventListener("keydown", (e) => {
+    if (!paletteOpen) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      movePalette(1);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      movePalette(-1);
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      runPaletteIndex(paletteActive);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      closePalette();
     }
-  } catch (err) {}
-
-  applyLayout();
-
-  els.queueCollapse.addEventListener("click", () => {
-    layout.queueCollapsed = !layout.queueCollapsed;
-    applyLayout();
-    saveLayout();
-    requestAnimationFrame(() => refreshPreview());
+  });
+  els.dpList.addEventListener("click", (e) => {
+    const target = e.target instanceof Element ? e.target : null;
+    const item = target ? target.closest(".dp-item") : null;
+    if (item) runPaletteIndex(Number(item.dataset.idx));
+  });
+  els.dpList.addEventListener("mousemove", (e) => {
+    const target = e.target instanceof Element ? e.target : null;
+    const item = target ? target.closest(".dp-item") : null;
+    if (!item || !paletteOpen) return;
+    const idx = Number(item.dataset.idx);
+    if (idx !== paletteActive) {
+      paletteActive = idx;
+      els.dpList.querySelectorAll(".dp-item").forEach((el) => {
+        const on = Number(el.dataset.idx) === paletteActive;
+        el.classList.toggle("is-active", on);
+        el.setAttribute("aria-selected", String(on));
+      });
+    }
   });
 
-  const splitter = els.panelSplitter;
-  let dragStartX = 0;
-  let dragStartW = 0;
-
-  const onMove = (e) => {
-    layout.queueW = clampQueueWidth(dragStartW + (e.clientX - dragStartX));
-    applyLayout();
-  };
-  const onUp = (e) => {
-    splitter.removeEventListener("pointermove", onMove);
-    splitter.removeEventListener("pointerup", onUp);
-    splitter.removeEventListener("pointercancel", onUp);
-    saveLayout();
-    // Mouse/touch drags should not leave the grip highlighted afterwards:
-    // drop focus so green only shows while hovering or dragging. Keyboard
-    // users tabbing to the splitter keep their focus indicator.
-    if (e && e.pointerType !== "keyboard") splitter.blur();
-  };
-
-  splitter.addEventListener("pointerdown", (e) => {
-    if (e.button !== undefined && e.button !== 0) return;
+  els.pmForm.addEventListener("submit", (e) => {
     e.preventDefault();
-    dragStartX = e.clientX;
-    dragStartW = els.queuePanel.getBoundingClientRect().width;
-    try {
-      splitter.setPointerCapture(e.pointerId);
-    } catch (err) {}
-    splitter.addEventListener("pointermove", onMove);
-    splitter.addEventListener("pointerup", onUp);
-    splitter.addEventListener("pointercancel", onUp);
+    const res = addCustomPreset({ label: els.pmName.value, w: els.pmW.value, h: els.pmH.value });
+    if (!res.ok) {
+      setPresetError(res.error, res.field);
+      return;
+    }
+    closePresetModal(false);
+    applyPreset(res.preset);
+    renderAll();
+    toast(`Saved preset “${res.preset.label}”`, "ok");
+    els.presetSelect.focus({ preventScroll: true });
   });
-  splitter.addEventListener("dblclick", () => {
-    layout.queueW = null;
-    applyLayout();
-    saveLayout();
-  });
-  splitter.addEventListener("keydown", (e) => {
-    const current = layout.queueW != null ? layout.queueW : els.queuePanel.getBoundingClientRect().width;
-    const step = e.shiftKey ? 1 : 10;
-    let next = null;
-    if (e.key === "ArrowRight") next = current + step;
-    else if (e.key === "ArrowLeft") next = current - step;
-    else if (e.key === "PageUp") next = current + 40;
-    else if (e.key === "PageDown") next = current - 40;
-    else if (e.key === "Home") next = 180;
-    else if (e.key === "End") next = 100000;
-    if (next == null) return;
-    e.preventDefault();
-    layout.queueW = clampQueueWidth(next);
-    applyLayout();
-    saveLayout();
-  });
-  window.addEventListener("resize", () => {
-    if (layout.queueW != null) layout.queueW = clampQueueWidth(layout.queueW);
-    applyLayout();
-  });
+  for (const el of [els.pmName, els.pmW, els.pmH]) {
+    el.addEventListener("input", () => {
+      if (!els.pmError.hidden) setPresetError("");
+    });
+  }
 }
-
-/* ---------- init ---------- */
 
 function init() {
-  appWindow = getAppWindow();
-
-  setupTheme();
-  syncAppVersion();
   setupWindowControls();
-  setupDragDrop();
+  syncAppVersion();
+  setupNativeDragDrop();
+  setupHtmlDragDrop();
+  setupOverlays();
+  observeStage();
 
-  setupAspectLock();
-  [els.targetWidth, els.targetHeight, els.outputFormat, els.dontUpscale].forEach((el) => {
-    el.addEventListener("input", renderList);
-    el.addEventListener("change", renderList);
+  els.app.addEventListener("click", handleAppClick);
+  els.presetSelect.addEventListener("change", () => {
+    const p = presetById(els.presetSelect.value);
+    if (p) {
+      applyPreset(p);
+      renderAll();
+    }
   });
-  document.querySelectorAll('input[name="resizeMode"]').forEach((radio) => {
-    radio.addEventListener("change", () => { renderList(); });
+  els.targetWidth.addEventListener("input", () => onDimInput("width", els.targetWidth));
+  els.targetHeight.addEventListener("input", () => onDimInput("height", els.targetHeight));
+  els.qualityRange.addEventListener("input", () => {
+    setSetting("quality", parseInt(els.qualityRange.value, 10));
+    renderAll();
   });
-  // Refit once the thumbnail loads so its natural size can cap the display.
-  els.previewImg.addEventListener("load", () => {
-    if (!previewItem) return;
-    fitPreviewCanvas(previewDims(previewItem) || [previewItem.width || 3, previewItem.height || 2], true);
+  els.noUpscale.addEventListener("change", () => {
+    setSetting("noUpscale", els.noUpscale.checked);
+    renderAll();
   });
-  setupPanelLayout();
-  els.qualityRange.addEventListener("input", syncQuality);
+  for (const el of [els.targetWidth, els.targetHeight, els.qualityRange]) {
+    el.addEventListener("focusout", () => setTimeout(syncControls, 0));
+  }
 
-  window.addEventListener("resize", () => {
-    refreshPreview();
-  });
-
-  els.resizeBtn.addEventListener("click", resizeAll);
-  els.clearBtn.addEventListener("click", () => {
-    if (resizing) return;
-    items = [];
-    setStatus("");
-    renderList();
-  });
-
-  syncQuality();
-  renderList();
+  window.addEventListener("keydown", onGlobalKeydown);
+  renderAll();
 }
 
 if (document.readyState === "loading") {

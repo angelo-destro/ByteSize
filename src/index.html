@@ -3,245 +3,387 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
-    <link rel="stylesheet" href="styles.css" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#090b0d" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0a0d10" />
     <title>ByteSize</title>
-    <script>
-      // Apply the saved theme before first paint so the window never flashes the wrong palette.
-      try {
-        if (localStorage.getItem("bytesize.theme") === "light") {
-          document.documentElement.dataset.theme = "light";
-        }
-      } catch (e) {}
-    </script>
-    <script type="module" src="/main.js" defer></script>
+    <link rel="stylesheet" href="fonts.css" />
+    <link rel="stylesheet" href="base.css" />
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="./main.js" defer></script>
   </head>
   <body>
     <svg width="0" height="0" style="position: absolute" aria-hidden="true" focusable="false">
       <defs>
-        <symbol id="sym-min" viewBox="0 0 12 12">
-          <path d="M2 6h8" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" />
-        </symbol>
-        <symbol id="sym-max" viewBox="0 0 12 12">
-          <rect x="2.2" y="2.2" width="7.6" height="7.6" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.2" />
-        </symbol>
-        <symbol id="sym-restore" viewBox="0 0 12 12">
-          <rect x="1.7" y="3.5" width="6.6" height="6.6" rx="1.1" fill="none" stroke="currentColor" stroke-width="1.2" />
-          <path d="M4 3.5v-.7c0-.6.5-1.1 1.1-1.1h4.4c.6 0 1.1.5 1.1 1.1v4.4c0 .6-.5 1.1-1.1 1.1h-.8" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" />
-        </symbol>
-        <symbol id="sym-close" viewBox="0 0 12 12">
-          <path d="M2.3 2.3l7.4 7.4M9.7 2.3L2.3 9.7" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
-        </symbol>
-        <symbol id="sym-check" viewBox="0 0 12 12">
-          <path d="M2.4 6.3l2.4 2.4 4.8-5.2" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
-        </symbol>
-        <symbol id="sym-lock" viewBox="0 0 14 14">
-          <rect x="2.8" y="6" width="8.4" height="6.4" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.4" />
-          <path d="M4.8 6V4.4a2.2 2.2 0 0 1 4.4 0V6" fill="none" stroke="currentColor" stroke-width="1.4" />
-          <circle cx="7" cy="9.2" r="1.1" fill="currentColor" />
-        </symbol>
-        <symbol id="sym-unlock" viewBox="0 0 14 14">
-          <rect x="2.8" y="6" width="8.4" height="6.4" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.4" />
-          <path d="M4.8 6V4.4a2.2 2.2 0 0 1 4-.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
-          <circle cx="7" cy="9.2" r="1.1" fill="currentColor" />
-        </symbol>
-        <symbol id="sym-chev" viewBox="0 0 10 10">
-          <path d="M2 3.6l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
-        </symbol>
-        <symbol id="sym-down" viewBox="0 0 24 24">
-          <path d="M12 4v11m0 0l-4.2-4.2M12 15l4.2-4.2M5 19.5h14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
-        </symbol>
-        <symbol id="sym-trend" viewBox="0 0 16 16">
-          <path d="M2.5 11l3.5-4 2.6 2.4L13.5 4M13.5 4H9.5m4 0v4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-        </symbol>
-        <symbol id="sym-sun" viewBox="0 0 14 14">
-          <circle cx="7" cy="7" r="2.5" fill="none" stroke="currentColor" stroke-width="1.4" />
-          <path d="M7 1.2v1.4M7 11.4v1.4M1.2 7h1.4M11.4 7h1.4M2.9 2.9l1 1M10.1 10.1l1 1M11.1 2.9l-1 1M3.9 10.1l-1 1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
-        </symbol>
-        <symbol id="sym-moon" viewBox="0 0 14 14">
-          <path d="M11.6 8.6A5.2 5.2 0 0 1 5.4 2.4a5.2 5.2 0 1 0 6.2 6.2z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
-        </symbol>
+        <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+        <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12" /></symbol>
+        <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol>
+        <symbol id="i-chev-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+        <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></symbol>
+        <symbol id="i-trending-up" viewBox="0 0 24 24"><path d="M22 7 13.5 15.5 8.5 10.5 2 17" /><path d="M16 7h6v6" /></symbol>
+        <symbol id="i-upload-cloud" viewBox="0 0 24 24"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242" /><path d="M12 12v9" /><path d="m16 16-4-4-4 4" /></symbol>
+        <symbol id="i-image-plus" viewBox="0 0 24 24"><path d="M16 5h6" /><path d="M19 2v6" /><path d="M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5" /><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /><circle cx="9" cy="9" r="2" /></symbol>
+        <symbol id="i-images" viewBox="0 0 24 24"><path d="M18 22H4a2 2 0 0 1-2-2V6" /><path d="m22 13-1.296-1.296a2.41 2.41 0 0 0-3.408 0L11 18" /><circle cx="12" cy="8" r="2" /><rect width="16" height="16" x="6" y="2" rx="2" /></symbol>
+        <symbol id="i-folder-open" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2" /></symbol>
+        <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /><path d="M10 11v6" /><path d="M14 11v6" /></symbol>
+        <symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></symbol>
+        <symbol id="i-lock-open" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 9.9-1" /></symbol>
+        <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" /><path d="M20 3v4" /><path d="M22 5h-4" /><path d="M4 17v2" /><path d="M5 18H3" /></symbol>
+        <symbol id="i-keyboard" viewBox="0 0 24 24"><rect width="20" height="16" x="2" y="4" rx="2" /><path d="M6 8h.01" /><path d="M10 8h.01" /><path d="M14 8h.01" /><path d="M18 8h.01" /><path d="M8 12h.01" /><path d="M12 12h.01" /><path d="M16 12h.01" /><path d="M7 16h10" /></symbol>
+        <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" /></symbol>
+        <symbol id="i-help-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><path d="M12 17h.01" /></symbol>
+        <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /><path d="M12 9v4" /><path d="M12 17h.01" /></symbol>
+        <symbol id="i-loader" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.219-8.56" /></symbol>
+        <symbol id="i-check-circle" viewBox="0 0 24 24"><path d="M21.801 10A10 10 0 1 1 17 3.335" /><path d="m9 11 3 3L22 4" /></symbol>
+        <symbol id="i-zoom-in" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /><path d="M11 8v6" /><path d="M8 11h6" /></symbol>
+        <symbol id="i-zoom-out" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /><path d="M8 11h6" /></symbol>
+        <symbol id="i-crop" viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 0 0 2 2h14" /><path d="M18 22V8a2 2 0 0 0-2-2H2" /></symbol>
+        <symbol id="i-frame" viewBox="0 0 24 24"><path d="M22 6H2" /><path d="M22 18H2" /><path d="M6 2v20" /><path d="M18 2v20" /></symbol>
+        <symbol id="i-fit" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3" /><path d="M21 8V5a2 2 0 0 0-2-2h-3" /><path d="M3 16v3a2 2 0 0 0 2 2h3" /><path d="M16 21h3a2 2 0 0 0 2-2v-3" /><rect x="8" y="8" width="8" height="8" rx="1" /></symbol>
+        <symbol id="i-zap" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z" /></symbol>
+        <symbol id="i-hash" viewBox="0 0 24 24"><line x1="4" x2="20" y1="9" y2="9" /><line x1="4" x2="20" y1="15" y2="15" /><line x1="10" x2="8" y1="3" y2="21" /><line x1="16" x2="14" y1="3" y2="21" /></symbol>
+        <symbol id="i-file-image" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" /><path d="M14 2v4a2 2 0 0 0 2 2h4" /><circle cx="10" cy="12" r="2" /><path d="m20 17-1.3-1.3a2.4 2.4 0 0 0-3.4 0L9 22" /></symbol>
+        <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /><path d="M8 16H3v5" /></symbol>
+        <symbol id="i-rotate-ccw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /></symbol>
+        <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></symbol>
+        <symbol id="i-shield-check" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /><path d="m9 12 2 2 4-4" /></symbol>
+        <symbol id="i-window-min" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol>
+        <symbol id="i-window-max" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" /></symbol>
+        <symbol id="i-window-restore" viewBox="0 0 24 24"><rect x="4" y="8" width="12" height="12" rx="2" /><path d="M8 8V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2" /></symbol>
+        <symbol id="i-window-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></symbol>
+        <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></symbol>
       </defs>
     </svg>
 
-    <div class="app">
-      <header class="tb" data-tauri-drag-region="deep">
-        <div class="tbrand">
-          <img class="tlogo" src="assets/logo.svg" alt="" width="23" height="23" draggable="false" />
-          <span>ByteSize</span>
-          <span class="tversion" id="versionBadge">v0.1.0</span>
+    <div id="app">
+      <header class="top" data-tauri-drag-region="deep">
+        <div class="brand">
+          <img class="bs-logo" src="assets/logo.svg" width="23" height="23" alt="" draggable="false" />
+          <span class="brand-name">ByteSize</span>
+          <span class="brand-slash">/</span>
+          <span class="brand-mod">command deck</span>
+          <span class="brand-ver" id="versionBadge">v0.1.0</span>
         </div>
-        <div class="tbtools">
-          <button id="themeToggle" class="theme-btn" type="button" title="Switch to light mode" aria-label="Switch to light mode" aria-pressed="false">
-            <svg class="glyph-sun" aria-hidden="true"><use href="#sym-sun" /></svg>
-            <svg class="glyph-moon" aria-hidden="true"><use href="#sym-moon" /></svg>
-            <span id="themeLabel">Light</span>
+        <div class="top-acts">
+          <button type="button" class="icon-btn top-help" data-action="help" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">
+            <svg class="ic" width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-keyboard" /></svg>
           </button>
-          <div class="wctl">
-            <button id="winMin" class="wc" type="button" title="Minimize" aria-label="Minimize">
-              <svg aria-hidden="true"><use href="#sym-min" /></svg>
+          <div class="win-ctrls" role="group" aria-label="Window controls">
+            <button type="button" id="winMin" class="win-btn win-min" title="Minimize" aria-label="Minimize">
+              <svg class="ic" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-window-min" /></svg>
             </button>
-            <button id="winMax" class="wc" type="button" title="Maximize" aria-label="Maximize">
-              <svg class="glyph-max" aria-hidden="true"><use href="#sym-max" /></svg>
-              <svg class="glyph-restore" aria-hidden="true"><use href="#sym-restore" /></svg>
+            <button type="button" id="winMax" class="win-btn win-max" title="Maximize" aria-label="Maximize">
+              <svg class="ic glyph-max" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-window-max" /></svg>
+              <svg class="ic glyph-restore" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-window-restore" /></svg>
             </button>
-            <button id="winClose" class="wc close" type="button" title="Close" aria-label="Close">
-              <svg aria-hidden="true"><use href="#sym-close" /></svg>
+            <button type="button" id="winClose" class="win-btn win-close" title="Close" aria-label="Close">
+              <svg class="ic" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-window-close" /></svg>
             </button>
           </div>
         </div>
+        <div class="top-progress" aria-hidden="true"><span></span></div>
       </header>
 
-      <div class="wrap">
-        <aside class="panel side" aria-label="Resize settings">
-          <section id="dropzone" class="drop" tabindex="0" aria-label="Drop image files or a folder here">
-            <span class="dicon" aria-hidden="true"><svg><use href="#sym-down" /></svg></span>
-            <div class="dtext">
-              <b>Drop files or a folder here</b>
-            </div>
-          </section>
+      <nav class="rail" aria-label="Quick actions">
+        <button type="button" class="rail-btn rail-add" data-action="add" data-tip="Add images · Ctrl O" aria-label="Add images">
+          <svg class="ic" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-image-plus" /></svg>
+        </button>
+        <button type="button" class="rail-btn" data-action="addFolder" data-tip="Add a folder" aria-label="Add a folder">
+          <svg class="ic" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-folder-open" /></svg>
+        </button>
+        <span class="rail-sep" aria-hidden="true"></span>
+        <button type="button" class="rail-btn" data-action="clear" data-tip="Clear queue" aria-label="Clear queue">
+          <svg class="ic" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-trash" /></svg>
+        </button>
+        <span class="rail-grow" aria-hidden="true"></span>
+        <button type="button" class="rail-btn" data-action="help" data-tip="Shortcuts · ?" aria-label="Keyboard shortcuts">
+          <svg class="ic" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-help-circle" /></svg>
+        </button>
+        <button type="button" class="rail-btn" data-action="reset" data-tip="Reset settings" aria-label="Reset settings">
+          <svg class="ic" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-rotate-ccw" /></svg>
+        </button>
+      </nav>
 
-          <div class="fld">
-            <div class="lbl" id="modeLabel">Resize mode</div>
-            <div class="seg" role="radiogroup" aria-labelledby="modeLabel">
-              <span class="seg-ind" aria-hidden="true"></span>
-              <label>
-                <input type="radio" name="resizeMode" value="fit" checked />
-                <span>Fit image</span>
-              </label>
-              <label>
-                <input type="radio" name="resizeMode" value="fill" />
-                <span>Crop canvas</span>
-              </label>
-              <label>
-                <input type="radio" name="resizeMode" value="pad" />
-                <span>Pad canvas</span>
-              </label>
+      <main class="main">
+        <div class="canvas-head">
+          <div class="ch-left">
+            <b id="selName">No image selected</b>
+            <span class="ch-meta" id="selMeta">—</span>
+          </div>
+          <div class="ch-tools">
+            <div class="zoom-seg" role="group" aria-label="Preview zoom">
+              <button type="button" data-zoom="fit" class="is-active" aria-pressed="true">Fit</button>
+              <button type="button" data-zoom="100" aria-pressed="false">100%</button>
             </div>
           </div>
+        </div>
 
-          <div class="fld">
-            <span class="lbl" id="targetLabel">Target size</span>
-            <div class="dims" role="group" aria-labelledby="targetLabel">
-              <label class="inp dim" for="targetWidth">
-                <span class="dimtag" aria-hidden="true">W</span>
-                <input id="targetWidth" type="number" min="1" max="10000" step="1" value="600" inputmode="numeric" aria-label="Target width in pixels" />
-                <span class="sfx">px</span>
-              </label>
-              <span class="dimx" aria-hidden="true">×</span>
-              <label class="inp dim" for="targetHeight">
-                <span class="dimtag" aria-hidden="true">H</span>
-                <input id="targetHeight" type="number" min="1" max="10000" step="1" value="600" inputmode="numeric" aria-label="Target height in pixels" />
-                <span class="sfx">px</span>
-              </label>
-              <button id="aspectLock" class="dimlock" type="button" aria-pressed="false" aria-label="Lock target aspect ratio" title="Lock width and height together">
-                <svg class="glyph-lock" aria-hidden="true"><use href="#sym-lock" /></svg>
-                <svg class="glyph-unlock" aria-hidden="true"><use href="#sym-unlock" /></svg>
+        <div class="canvas-slot" id="stageSlot" data-slot="stage">
+          <div class="stage-empty" id="stageEmpty">
+            <div class="se-art">
+              <svg class="ic" width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-upload-cloud" /></svg>
+            </div>
+            <b class="se-title">Drop images to get started</b>
+            <p class="se-sub">Drag files or a folder anywhere, or pick them from disk. Resizing runs locally on your PC and saves beside your originals.</p>
+            <div class="se-cta">
+              <button type="button" class="btn btn-primary" data-action="add">
+                <svg class="ic" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-image-plus" /></svg><span>Choose images</span>
+              </button>
+              <button type="button" class="btn btn-ghost" data-action="addFolder">
+                <svg class="ic" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-folder-open" /></svg><span>Add a folder</span>
               </button>
             </div>
+            <span class="se-hint">Images stay on this PC — nothing is uploaded</span>
           </div>
 
-          <label class="fld" for="outputFormat">
-            <span class="lbl">Output format</span>
-            <span class="inp">
-              <select id="outputFormat">
-                <option value="original" selected>Original format</option>
-                <option value="jpeg">JPEG</option>
-                <option value="png">PNG</option>
-              </select>
-              <svg class="cv" aria-hidden="true"><use href="#sym-chev" /></svg>
-            </span>
-          </label>
-
-          <div class="fld">
-            <label class="lbl qual" for="qualityRange">Quality <small>(JPEG)</small></label>
-            <div class="qline">
-              <input id="qualityRange" type="range" min="10" max="100" step="1" value="85" aria-label="JPEG quality" />
-              <strong id="qualityValue">85%</strong>
+          <div class="pv-wrap" id="pvWrap" data-zoom="fit" hidden>
+            <div class="pv-frame" id="pvFrame">
+              <img class="pv-img" id="pvImg" alt="" draggable="false" />
+              <div class="pv-busy" id="pvBusy" hidden>
+                <svg class="ic spin" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-loader" /></svg><span>Resizing…</span>
+              </div>
+              <div class="pv-busy pv-busy-stale" id="pvStale" hidden>
+                <svg class="ic" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-refresh" /></svg><span>Settings changed — resize again</span>
+              </div>
             </div>
           </div>
 
-          <label class="chk">
-            <input id="dontUpscale" type="checkbox" checked />
-            <i class="box" aria-hidden="true"><svg><use href="#sym-check" /></svg></i>
-            <span>Don’t enlarge images smaller than the target</span>
-          </label>
+          <div class="pv-loading" id="pvLoading" hidden>
+            <svg class="ic spin" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-loader" /></svg><span>Preparing preview…</span>
+          </div>
 
-          <div id="statsBar" class="stats" aria-label="Batch size stats">
+          <div class="pv-error" id="pvError" hidden>
+            <svg class="ic" width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-alert" /></svg>
+            <b>Can’t preview this file</b>
+            <span id="pvErrorText"></span>
+          </div>
+        </div>
+
+        <section class="film" aria-label="Queue filmstrip">
+          <div class="film-head">
+            <span class="mono-lbl">Queue</span>
+            <span class="film-count"><b id="freshCount">0</b> of <span id="totalCount">0</span> resized</span>
+            <span class="film-hint">Click a frame to preview</span>
+            <button type="button" class="film-clear" data-action="clear" id="filmClear" title="Remove every image from the queue" disabled>
+              <svg class="ic" width="11" height="11" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-trash" /></svg><span>Clear</span>
+            </button>
+          </div>
+          <ul class="ql" id="filmList" data-slot="queue"></ul>
+        </section>
+      </main>
+
+      <aside class="side" aria-label="Resize settings">
+        <div class="telemetry">
+          <div class="tele-head">
+            <span class="mono-lbl">Batch telemetry</span>
+            <span class="tele-live">live</span>
+          </div>
+          <div data-slot="stats" aria-label="Batch size stats">
             <div class="stat">
-              <div>
-                <div class="k">Before</div>
-                <div class="v" id="statOriginal">0 B</div>
-              </div>
+              <span class="stat-k">Before</span>
+              <strong class="stat-v" id="statBefore">0 B</strong>
+              <span class="stat-s" id="statBeforeSub">0 images</span>
             </div>
             <div class="stat">
-              <div>
-                <div class="k">After</div>
-                <div class="v" id="statResized">—</div>
-              </div>
+              <span class="stat-k">After</span>
+              <strong class="stat-v" id="statAfter">—</strong>
+              <span class="stat-s" id="statAfterSub">Awaiting resize</span>
             </div>
-            <div class="stat hi" id="savedTile">
-              <div>
-                <div class="k" id="statSavedLabel">Saved</div>
-                <div class="v" id="statSaved">—</div>
-              </div>
-              <span class="ic" aria-hidden="true"><svg><use href="#sym-trend" /></svg></span>
+            <div class="stat stat-hi" id="savedTile">
+              <span class="stat-k"><span id="statSavedLabel">Saved</span><span class="stat-ic"><svg class="ic" width="10" height="10" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-trending-up" /></svg></span></span>
+              <strong class="stat-v" id="statSaved">—</strong>
+              <span class="stat-s" id="statSavedSub">Resize to see savings</span>
             </div>
           </div>
+        </div>
 
-          <div class="sp"></div>
+        <div class="settings-scroll">
+          <section class="sect">
+            <div class="sect-head"><span class="mono-lbl">Preset</span><span class="sect-hint" id="lockState">Unlocked</span></div>
+            <div class="inp sel-inp">
+              <select id="presetSelect" aria-label="Size preset"></select>
+              <span class="cv" aria-hidden="true">
+                <svg class="ic" width="15" height="15" viewBox="0 0 24 24"><use href="#i-chev-down" /></svg>
+              </span>
+            </div>
+            <div class="preset-acts">
+              <button type="button" class="preset-new" data-action="newPreset" title="Create a preset and add it to the dropdown">
+                <svg class="ic" width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus" /></svg><span>New preset</span>
+              </button>
+              <button type="button" class="preset-del" id="deletePreset" data-action="deletePreset" title="Delete this custom preset" aria-label="Delete this custom preset" hidden>
+                <svg class="ic" width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-trash" /></svg>
+              </button>
+            </div>
+            <div class="dims" role="group" aria-label="Target size">
+              <div class="inp"><span class="dimtag" aria-hidden="true">W</span><input id="targetWidth" type="number" data-bind="width" min="1" max="10000" inputmode="numeric" aria-label="Width in pixels" /></div>
+              <span class="dimx" aria-hidden="true">×</span>
+              <div class="inp"><span class="dimtag" aria-hidden="true">H</span><input id="targetHeight" type="number" data-bind="height" min="1" max="10000" inputmode="numeric" aria-label="Height in pixels" /></div>
+              <button type="button" class="lock-btn" id="aspectLock" data-action="lock" title="Lock aspect ratio" aria-label="Lock aspect ratio" aria-pressed="false">
+                <svg class="ic" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><use id="lockIconUse" href="#i-lock-open" /></svg>
+              </button>
+            </div>
+            <div class="seg" role="radiogroup" aria-label="Resize mode">
+              <span class="seg-ind" aria-hidden="true"></span>
+              <button type="button" role="radio" aria-checked="false" data-mode="fit" title="Scale inside the box, nothing cropped">
+                <svg class="ic" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-fit" /></svg><span>Fit</span>
+              </button>
+              <button type="button" role="radio" aria-checked="false" data-mode="fill" title="Cover the box and trim the overflow">
+                <svg class="ic" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-crop" /></svg><span>Crop</span>
+              </button>
+              <button type="button" role="radio" aria-checked="false" data-mode="pad" title="Center on an exact-size canvas">
+                <svg class="ic" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-frame" /></svg><span>Pad</span>
+              </button>
+            </div>
+            <label class="sw-row">
+              <span class="sw-txt"><b>Never enlarge</b><span>Keep small images at their original size</span></span>
+              <input class="sw" id="noUpscale" type="checkbox" data-bind="noUpscale" aria-label="Never enlarge" />
+            </label>
+          </section>
 
-          <div class="acts">
-            <div class="btns">
-              <button id="resizeBtn" type="button" class="btn p" disabled>Resize all</button>
-              <button id="clearBtn" type="button" class="btn g" disabled>Clear list</button>
+          <section class="sect">
+            <div class="sect-head"><span class="mono-lbl">Output</span><span class="sect-hint" id="formatLabel">Original format</span></div>
+            <div class="fchips" role="group" aria-label="Output format">
+              <button type="button" class="fchip" data-format="original" title="Keep each file’s format">Original</button>
+              <button type="button" class="fchip" data-format="jpeg" title="Smallest · no transparency">JPEG</button>
+              <button type="button" class="fchip" data-format="png" title="Lossless · keeps transparency">PNG</button>
+              <button type="button" class="fchip" data-format="webp" title="Modern · small &amp; sharp">WebP</button>
+            </div>
+            <div class="fld" id="qualityField" data-when="quality">
+              <div class="fld-head"><span class="mini-lbl">Quality</span><span class="qval" id="qualityValue">85%</span></div>
+              <input class="range" id="qualityRange" type="range" min="10" max="100" step="1" data-bind="quality" aria-label="JPEG quality" />
             </div>
             <div class="fld">
-              <label class="lbl" for="outputDir">Output folder</label>
-              <div class="inp">
-                <input id="outputDir" type="text" placeholder="Leave blank for per-folder output" autocomplete="off" spellcheck="false" />
-              </div>
-            </div>
-            <p id="statusText" class="status" aria-live="polite"></p>
-          </div>
-        </aside>
-
-        <main class="main">
-          <section id="queuePanel" class="panel queue" aria-labelledby="queueHeading">
-            <div class="qhead">
-              <h2 id="queueHeading" class="ct">Queue</h2>
-              <span id="queueCount" class="chip">0 images</span>
-              <span id="queueMeta" class="meta">Nothing queued yet</span>
-              <button id="queueCollapse" class="pp-expand" type="button" aria-expanded="true" aria-controls="queuePanel" title="Collapse queue to thumbnails">Collapse</button>
-            </div>
-            <ul id="itemList" class="rows"></ul>
-            <div id="emptyState" class="empty">
-              <p><b>Nothing queued yet.</b> Drop files in the sidebar and they’ll appear here with their before → after sizes.</p>
-            </div>
-          </section>
-
-          <div id="panelSplitter" class="splitter" role="separator" aria-orientation="vertical" aria-label="Resize queue and preview panels" aria-valuemin="180" aria-valuemax="380" aria-valuenow="260" tabindex="0" title="Drag to resize panels · Double-click to reset · Arrow keys resize">
-            <span class="grip" aria-hidden="true"></span>
-          </div>
-
-          <section id="previewPane" class="panel previewpane" aria-labelledby="previewHeading">
-            <div class="pp-head">
-              <h2 id="previewHeading" class="ct">Preview</h2>
-              <span id="previewTitle" class="pp-name">No image selected</span>
-              <span id="previewCaption" class="pp-cap">Add images to preview the result.</span>
-            </div>
-            <div id="previewStage" class="pp-stage">
-              <div id="previewCanvas" class="pcanvas fit is-empty">
-                <img id="previewImg" src="" alt="" />
-                <div id="previewEmpty" class="pp-empty">
-                  <b>No preview yet</b>
-                  <span>Add images and click a thumbnail to see the result here.</span>
+              <div class="fld-head"><span class="mini-lbl">Output folder</span></div>
+              <div class="out-dir-row">
+                <div class="inp">
+                  <input id="outputDir" type="text" placeholder="bytesize-output (default)" autocomplete="off" spellcheck="false" aria-label="Output folder" />
                 </div>
+                <button type="button" class="out-dir-pick" data-action="pickOutputDir" title="Choose output folder" aria-label="Choose output folder">
+                  <svg class="ic" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-folder-open" /></svg>
+                </button>
               </div>
             </div>
           </section>
-        </main>
+        </div>
+
+        <div class="deck-foot">
+          <button type="button" class="btn btn-primary deck-resize" id="resizeBtn" data-action="resize" title="Resize everything (Ctrl+Enter)" disabled>
+            <svg class="ic zap-on" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-zap" /></svg>
+            <svg class="ic spin zap-busy" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-loader" /></svg>
+            <span id="actionLabel">Resize all</span>
+            <kbd class="kbd">Ctrl ↵</kbd>
+          </button>
+          <button type="button" class="deck-clear" id="clearBtn" data-action="clear" title="Clear queue" aria-label="Clear queue" disabled>
+            <svg class="ic" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-trash" /></svg>
+          </button>
+        </div>
+      </aside>
+
+      <!-- Overlays live inside #app so they inherit the Command Deck palette. -->
+      <div class="bs-veil" aria-hidden="true">
+        <div class="bs-veil-card">
+          <svg class="ic" width="30" height="30" viewBox="0 0 24 24"><use href="#i-image-plus" /></svg>
+          <b>Drop to add images</b>
+          <span>Files and folders both work</span>
+        </div>
+      </div>
+      <div class="bs-toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
+
+      <div class="deck-palette" id="deckPalette" hidden>
+        <div class="dp-backdrop" data-pal-close></div>
+        <div class="dp-card" role="dialog" aria-modal="true" aria-label="Command palette">
+          <div class="dp-search">
+            <span class="dp-search-ic">
+              <svg class="ic" width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-search" /></svg>
+            </span>
+            <input id="dpInput" type="text" placeholder="Type a command, preset or format…" autocomplete="off" spellcheck="false" aria-label="Search commands" />
+            <kbd class="kbd">esc</kbd>
+          </div>
+          <div class="dp-list" id="dpList" role="listbox" aria-label="Commands"></div>
+          <div class="dp-foot">
+            <span><kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd> navigate</span>
+            <span><kbd class="kbd">↵</kbd> run</span>
+            <span><kbd class="kbd">esc</kbd> close</span>
+            <span class="dp-brand">ByteSize / Command</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="deck-preset-modal" id="presetModal" hidden>
+        <div class="pm-backdrop" data-pm-close></div>
+        <div class="pm-card" role="dialog" aria-modal="true" aria-labelledby="pmTitle">
+          <div class="pm-head">
+            <span class="pm-ic">
+              <svg class="ic" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-hash" /></svg>
+            </span>
+            <div class="pm-titles">
+              <b id="pmTitle">New preset</b>
+              <span>Add a reusable canvas size to the dropdown.</span>
+            </div>
+            <button type="button" class="pm-x" data-pm-close aria-label="Close">
+              <svg class="ic" width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x" /></svg>
+            </button>
+          </div>
+          <form class="pm-form" id="pmForm" novalidate>
+            <label class="pm-field">
+              <span class="pm-lbl">Preset name</span>
+              <span class="pm-inp"><input id="pmName" type="text" maxlength="32" placeholder="e.g. Blog cover" autocomplete="off" spellcheck="false" /></span>
+            </label>
+            <div class="pm-dims">
+              <label class="pm-field">
+                <span class="pm-lbl">Width</span>
+                <span class="pm-inp"><span class="pm-tag">W</span><input id="pmW" type="number" min="1" max="10000" inputmode="numeric" /></span>
+              </label>
+              <span class="pm-times" aria-hidden="true">×</span>
+              <label class="pm-field">
+                <span class="pm-lbl">Height</span>
+                <span class="pm-inp"><span class="pm-tag">H</span><input id="pmH" type="number" min="1" max="10000" inputmode="numeric" /></span>
+              </label>
+            </div>
+            <p class="pm-error" id="pmError" role="alert" hidden></p>
+            <div class="pm-foot">
+              <span class="pm-hint">Kept on this PC.</span>
+              <div class="pm-actions">
+                <button type="button" class="pm-cancel" data-pm-close>Cancel</button>
+                <button type="submit" class="pm-save">
+                  <svg class="ic" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check" /></svg><span>Save preset</span>
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div class="bs-modal" id="helpModal" hidden>
+        <div class="bs-modal-backdrop" data-help-close></div>
+        <div class="bs-modal-card" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+          <div class="bs-modal-head">
+            <span class="bs-modal-ic">
+              <svg class="ic" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-keyboard" /></svg>
+            </span>
+            <div class="bs-modal-titles">
+              <b id="helpTitle">Keyboard shortcuts</b>
+              <span>Small moves that save real time</span>
+            </div>
+            <button type="button" class="bs-modal-x" data-help-close aria-label="Close shortcuts">
+              <svg class="ic" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x" /></svg>
+            </button>
+          </div>
+          <div class="bs-help-grid">
+            <div class="bs-help-row"><span>Add images</span><span><kbd>Ctrl</kbd><kbd>O</kbd></span></div>
+            <div class="bs-help-row"><span>Resize everything</span><span><kbd>Ctrl</kbd><kbd>Enter</kbd></span></div>
+            <div class="bs-help-row"><span>Open the command palette</span><span><kbd>Ctrl</kbd><kbd>K</kbd></span></div>
+            <div class="bs-help-row"><span>Previous / next image</span><span><kbd>←</kbd><kbd>→</kbd></span></div>
+            <div class="bs-help-row"><span>Toggle Fit / 100% zoom</span><span><kbd>Z</kbd></span></div>
+            <div class="bs-help-row"><span>Drop files or whole folders</span><span>Drag &amp; drop</span></div>
+            <div class="bs-help-row"><span>This cheat sheet</span><span><kbd>?</kbd></span></div>
+            <div class="bs-help-row"><span>Close a palette or dialog</span><span><kbd>Esc</kbd></span></div>
+          </div>
+          <p class="bs-modal-foot">
+            <svg class="ic" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shield-check" /></svg>
+            <span>Everything runs locally on this PC. Results are saved to a bytesize-output folder beside each image unless you choose another output folder.</span>
+          </p>
+        </div>
       </div>
     </div>
   </body>
