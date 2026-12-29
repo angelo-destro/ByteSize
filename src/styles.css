@@ -553,8 +553,7 @@ button:focus-visible {
 
 .seg {
   position: relative;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  display: flex;
   gap: 3px;
   background: var(--seg-bg);
   border: 1px solid var(--seg-line);
@@ -587,6 +586,7 @@ button:focus-visible {
 }
 
 .seg label {
+  flex: 1 1 0;
   display: block;
   position: relative;
   z-index: 1;
@@ -1588,13 +1588,13 @@ input[type="range"]#qualityRange {
 
 /* Soft settle when switching resize modes (class added by refreshPreview). */
 .pcanvas.mode-anim img {
-  animation: preview-mode-in 0.25s ease;
+  animation: preview-mode-in 0.3s ease;
 }
 
 @keyframes preview-mode-in {
   from {
-    opacity: 0.35;
-    transform: scale(1.04);
+    opacity: 0.25;
+    transform: scale(1.06);
   }
   to {
     opacity: 1;

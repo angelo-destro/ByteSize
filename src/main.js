@@ -420,7 +420,7 @@ function refreshPreview() {
     (item.thumb ? " has-image" : " is-empty") +
     (modeChanged && item.thumb ? " mode-anim" : "");
   if (modeChanged && item.thumb) {
-    setTimeout(() => canvas.classList.remove("mode-anim"), 280);
+    setTimeout(() => canvas.classList.remove("mode-anim"), 340);
   }
   if (item.thumb) els.previewImg.src = item.thumb;
   else {
