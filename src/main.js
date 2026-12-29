@@ -14,8 +14,6 @@ const $ = (id) => document.getElementById(id);
 
 const els = {
   dropzone: $("dropzone"),
-  pathsInput: $("pathsInput"),
-  addPathsBtn: $("addPathsBtn"),
   targetWidth: $("targetWidth"),
   targetHeight: $("targetHeight"),
   outputFormat: $("outputFormat"),
@@ -156,14 +154,6 @@ function syncQuality() {
   els.qualityValue.textContent = value + "%";
   const pct = max > min ? ((value - min) / (max - min)) * 100 : 0;
   els.qualityRange.style.setProperty("--pct", pct.toFixed(2) + "%");
-}
-
-// The full example path fits the single-line paste bar only when the window is
-// wide enough; narrower windows get the short prompt instead of a clipped wrap.
-function syncPastePlaceholder() {
-  els.pathsInput.placeholder = window.innerWidth < 1020
-    ? "Or paste file paths, one per line"
-    : "Or paste file paths, one per line — C:\\Photos\\IMG_0001.jpg";
 }
 
 /* ---------- rendering ---------- */
@@ -519,13 +509,6 @@ async function resizeAll() {
   }
 }
 
-function submitPastedPaths() {
-  const raw = els.pathsInput.value;
-  if (!raw.trim()) return;
-  els.pathsInput.value = "";
-  addPaths(raw.split(/\r?\n/));
-}
-
 /* ---------- window chrome ---------- */
 
 function getAppWindow() {
@@ -619,7 +602,7 @@ function setupTheme() {
 
 function setupDragDrop() {
   const unavailable = () =>
-    setStatus("Drag-and-drop unavailable in this context — paste paths below instead.", "busy");
+    setStatus("Drag-and-drop unavailable in this context.", "busy");
 
   if (!appWindow || typeof appWindow.onDragDropEvent !== "function") {
     unavailable();
@@ -668,18 +651,9 @@ function init() {
   });
   els.qualityRange.addEventListener("input", syncQuality);
 
-  els.addPathsBtn.addEventListener("click", submitPastedPaths);
-  els.pathsInput.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-      e.preventDefault();
-      submitPastedPaths();
-    }
-  });
   window.addEventListener("resize", () => {
-    syncPastePlaceholder();
     refreshPreview();
   });
-  syncPastePlaceholder();
 
   els.resizeBtn.addEventListener("click", resizeAll);
   els.clearBtn.addEventListener("click", () => {

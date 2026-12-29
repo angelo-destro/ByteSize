@@ -42,9 +42,6 @@
         <symbol id="sym-down" viewBox="0 0 24 24">
           <path d="M12 4v11m0 0l-4.2-4.2M12 15l4.2-4.2M5 19.5h14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
         </symbol>
-        <symbol id="sym-path" viewBox="0 0 16 16">
-          <path d="M2.5 7.2l5.5-5 2.2 2.2-1.4 1.4 4.7 4.7-2.8 2.8-4.7-4.7-1.4 1.4z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" transform="rotate(45 8 8)" />
-        </symbol>
         <symbol id="sym-trend" viewBox="0 0 16 16">
           <path d="M2.5 11l3.5-4 2.6 2.4L13.5 4M13.5 4H9.5m4 0v4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
         </symbol>
@@ -206,21 +203,6 @@
             </div>
           </section>
 
-          <div class="paste">
-            <div class="pin">
-              <svg aria-hidden="true"><use href="#sym-path" /></svg>
-              <textarea
-                id="pathsInput"
-                rows="1"
-                placeholder="Or paste file paths, one per line — C:\Photos\IMG_0001.jpg"
-                aria-label="Paste file paths, one per line"
-                title="Paste one path per line, then click Add pasted paths (Ctrl+Enter)"
-                spellcheck="false"
-              ></textarea>
-            </div>
-            <button id="addPathsBtn" type="button">Add pasted paths</button>
-          </div>
-
           <section id="previewPane" class="panel previewpane" aria-labelledby="previewHeading">
             <div class="pp-head">
               <h2 id="previewHeading" class="ct">Preview</h2>
@@ -247,7 +229,7 @@
             </div>
             <ul id="itemList" class="rows"></ul>
             <div id="emptyState" class="empty">
-              <p><b>Nothing queued yet.</b> Drop files above, or paste paths, and they’ll appear here with their before → after sizes.</p>
+              <p><b>Nothing queued yet.</b> Drop files above and they’ll appear here with their before → after sizes.</p>
             </div>
           </section>
 
