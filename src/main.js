@@ -554,7 +554,7 @@ function queueItemHTML(item, i, current) {
   if (isNew) seenIds.add(item.id);
 
   const ext = (item.ext || extOf(item.name) || "img").toUpperCase().slice(0, 4);
-  const gifNote = fmt === "gif" ? " · first frame only" : "";
+  const gifNote = item.animated ? " · first frame only" : "";
   const thumbState = item.thumbState || "idle";
   const thumb = item.thumb
     ? `<img src="${esc(item.thumb)}" alt="" loading="lazy" draggable="false" />`
@@ -915,6 +915,7 @@ async function addPaths(paths) {
       height: readable ? height : 0,
       status: readable ? "queued" : "error",
       error: readable ? null : (r.error || "Not a readable image"),
+      animated: !!r.animated,
       out: null,
       outSig: null,
       thumb: null,

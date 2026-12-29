@@ -48,7 +48,7 @@ Output names use the original stem followed by the target box:
 | 1200 × 900 px, original format | `photo.jpg` | `photo-1200x900.jpg` |
 | 800 × 800 px, original format | `banner.png` | `banner-800x800.png` |
 
-If two outputs in the same batch would share a name, the later one receives a numeric suffix such as `photo-1200x900 (2).jpg`. Existing files at the output path are replaced.
+If two outputs in the same batch would share a name, the later one receives a numeric suffix such as `photo-1200x900 (2).jpg`. If an output file already exists, a numeric suffix is added instead of overwriting it.
 
 ## Under the hood
 

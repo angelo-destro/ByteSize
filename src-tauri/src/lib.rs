@@ -19,6 +19,7 @@ struct InspectResult {
     height: Option<u32>,
     bytes: Option<u64>,
     error: Option<String>,
+    animated: bool,
 }
 
 #[derive(Serialize)]
@@ -106,6 +107,27 @@ fn oriented_dims(w: u32, h: u32, orientation: image::metadata::Orientation) -> (
     }
 }
 
+/// True when a GIF holds more than one frame. Only the first two frames are
+/// decoded to answer this; non-GIFs and unreadable files return false.
+fn is_animated_gif(path: &Path) -> bool {
+    let ext_is_gif = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.eq_ignore_ascii_case("gif"))
+        .unwrap_or(false);
+    if !ext_is_gif {
+        return false;
+    }
+    let Ok(file) = fs::File::open(path) else {
+        return false;
+    };
+    let Ok(decoder) = image::codecs::gif::GifDecoder::new(std::io::BufReader::new(file)) else {
+        return false;
+    };
+    let mut frames = image::AnimationDecoder::into_frames(decoder);
+    frames.next().is_some() && frames.next().is_some()
+}
+
 /// Decode a file and apply its EXIF orientation, so phone photos come out
 /// upright instead of sideways.
 fn decode_oriented(path: &Path) -> Result<DynamicImage, String> {
@@ -150,6 +172,9 @@ fn inspect_one(path: PathBuf) -> InspectResult {
             } else {
                 None
             };
+            let animated = error.is_none()
+                && (width as u64) * (height as u64) <= MAX_PIXELS
+                && is_animated_gif(&path);
             InspectResult {
                 path: path_str,
                 name,
@@ -157,6 +182,7 @@ fn inspect_one(path: PathBuf) -> InspectResult {
                 height: Some(height),
                 bytes,
                 error,
+                animated,
             }
         }
         Err(e) => InspectResult {
@@ -166,6 +192,7 @@ fn inspect_one(path: PathBuf) -> InspectResult {
             height: None,
             bytes,
             error: Some(e),
+            animated: false,
         },
     }
 }
@@ -235,7 +262,10 @@ fn build_jobs(
             .unwrap_or_else(|| "image".to_string());
         let mut candidate = out_dir.join(format!("{stem}-{target_width}x{target_height}.{ext}"));
         let mut n = 2;
-        while used.contains(&norm_key(&candidate)) || input_keys.contains(&norm_key(&candidate)) {
+        while used.contains(&norm_key(&candidate))
+            || input_keys.contains(&norm_key(&candidate))
+            || candidate.exists()
+        {
             candidate = out_dir.join(format!("{stem}-{target_width}x{target_height} ({n}).{ext}"));
             n += 1;
         }
@@ -433,9 +463,6 @@ fn process_inner(
     let seq = TEMP_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let temp = job.output.with_extension(format!("tmp{}-{seq}", std::process::id()));
     fs::write(&temp, &bytes).map_err(|e| format!("Cannot write output: {e}"))?;
-    if job.output.exists() {
-        let _ = fs::remove_file(&job.output);
-    }
     fs::rename(&temp, &job.output).map_err(|e| {
         let _ = fs::remove_file(&temp);
         format!("Cannot save output: {e}")
@@ -617,12 +644,13 @@ mod tests {
 
     #[test]
     fn job_names_never_collide_or_overwrite_inputs() {
+        // Relative generic paths so the test runs the same on Windows and Linux.
         let inputs = vec![
-            PathBuf::from(r"C:\a\photo.jpg"),
-            PathBuf::from(r"C:\b\PHOTO.png"),
-            PathBuf::from(r"C:\out\photo-100x100.jpg"),
+            PathBuf::from("a/photo.jpg"),
+            PathBuf::from("b/PHOTO.png"),
+            PathBuf::from("out/photo-100x100.jpg"),
         ];
-        let jobs = build_jobs(&inputs, 100, 100, "original", &Some("C:\\out".to_string()));
+        let jobs = build_jobs(&inputs, 100, 100, "original", &Some("out".to_string()));
         let keys: Vec<String> = jobs.iter().map(|j| norm_key(&j.output)).collect();
         let unique: HashSet<&String> = keys.iter().collect();
         assert_eq!(unique.len(), 3, "outputs must be distinct: {keys:?}");
@@ -633,6 +661,46 @@ mod tests {
         );
         // photo.jpg -> photo-100x100.jpg would hit the third input, so it must be suffixed.
         assert!(keys[0].ends_with("photo-100x100 (2).jpg"), "got {}", keys[0]);
+    }
+
+    #[test]
+    fn existing_output_on_disk_gets_suffix() {
+        let root =
+            std::env::temp_dir().join(format!("bytesize-test-exists-{}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        fs::write(root.join("photo-100x100.jpg"), b"old").unwrap();
+        let inputs = vec![root.join("photo.jpg")];
+        let jobs = build_jobs(
+            &inputs,
+            100,
+            100,
+            "original",
+            &Some(root.to_string_lossy().into_owned()),
+        );
+        let _ = fs::remove_dir_all(&root);
+        assert_eq!(jobs.len(), 1);
+        assert!(
+            norm_key(&jobs[0].output).ends_with("photo-100x100 (2).jpg"),
+            "got {}",
+            jobs[0].output.display()
+        );
+    }
+
+    #[test]
+    fn animated_gif_detection() {
+        const STILL_GIF: &[u8] = &[71,73,70,56,55,97,8,0,8,0,129,0,0,255,0,0,0,0,0,0,0,0,0,0,0,44,0,0,0,0,8,0,8,0,0,8,15,0,1,8,28,72,176,160,193,131,8,19,42,76,24,16,0,59];
+        const ANIM_GIF: &[u8] = &[71,73,70,56,57,97,8,0,8,0,129,0,0,255,0,0,0,0,0,0,0,0,0,33,255,11,78,69,84,83,67,65,80,69,50,46,48,3,1,0,0,0,33,249,4,0,10,0,0,0,44,0,0,0,0,8,0,8,0,0,8,15,0,1,8,28,72,176,160,193,131,8,19,42,76,24,16,0,33,249,4,1,10,0,1,0,44,0,0,0,0,8,0,8,0,129,0,0,255,0,0,0,0,0,0,0,0,0,8,15,0,1,8,28,72,176,160,193,131,8,19,42,76,24,16,0,59];
+        let root = std::env::temp_dir().join(format!("bytesize-test-gif-{}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        let still = root.join("still.gif");
+        let anim = root.join("anim.gif");
+        fs::write(&still, STILL_GIF).unwrap();
+        fs::write(&anim, ANIM_GIF).unwrap();
+        let still_flag = is_animated_gif(&still);
+        let anim_flag = is_animated_gif(&anim);
+        let _ = fs::remove_dir_all(&root);
+        assert!(!still_flag, "single-frame GIF must not count as animated");
+        assert!(anim_flag, "two-frame GIF must count as animated");
     }
 
     #[test]
