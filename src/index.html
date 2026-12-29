@@ -124,28 +124,22 @@
 
           <div class="fld">
             <span class="lbl" id="targetLabel">Target size</span>
-            <div class="dimwrap">
-              <svg class="dimlines" viewBox="0 0 300 37" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                <path d="M75 37 V16 H136" />
-                <path d="M225 37 V16 H164" />
-              </svg>
+            <div class="dims" role="group" aria-labelledby="targetLabel">
+              <label class="inp dim" for="targetWidth">
+                <span class="dimtag" aria-hidden="true">W</span>
+                <input id="targetWidth" type="number" min="1" max="10000" step="1" value="600" inputmode="numeric" aria-label="Target width in pixels" />
+                <span class="sfx">px</span>
+              </label>
+              <span class="dimx" aria-hidden="true">×</span>
+              <label class="inp dim" for="targetHeight">
+                <span class="dimtag" aria-hidden="true">H</span>
+                <input id="targetHeight" type="number" min="1" max="10000" step="1" value="600" inputmode="numeric" aria-label="Target height in pixels" />
+                <span class="sfx">px</span>
+              </label>
               <button id="aspectLock" class="dimlock" type="button" aria-pressed="false" aria-label="Lock target aspect ratio" title="Lock width and height together">
                 <svg class="glyph-lock" aria-hidden="true"><use href="#sym-lock" /></svg>
                 <svg class="glyph-unlock" aria-hidden="true"><use href="#sym-unlock" /></svg>
               </button>
-              <div class="dims" role="group" aria-labelledby="targetLabel">
-                <label class="inp dim" for="targetWidth">
-                  <span class="dimtag" aria-hidden="true">W</span>
-                  <input id="targetWidth" type="number" min="1" max="10000" step="1" value="600" inputmode="numeric" aria-label="Target width in pixels" />
-                  <span class="sfx">px</span>
-                </label>
-                <span class="dimx" aria-hidden="true">×</span>
-                <label class="inp dim" for="targetHeight">
-                  <span class="dimtag" aria-hidden="true">H</span>
-                  <input id="targetHeight" type="number" min="1" max="10000" step="1" value="600" inputmode="numeric" aria-label="Target height in pixels" />
-                  <span class="sfx">px</span>
-                </label>
-              </div>
             </div>
           </div>
 

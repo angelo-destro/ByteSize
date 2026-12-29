@@ -636,54 +636,25 @@ button:focus-visible {
   color: var(--dim2);
 }
 
-/* Aspect-ratio lock on a bridge above the width/height fields: connector
-   lines drop from the lock to the top of each field and turn mint when locked. */
-.dimwrap {
-  position: relative;
-  margin-top: 5px;
-  padding-top: 32px;
-}
-
-.dimwrap .dims {
-  margin-top: 0;
-}
-
-.dimlines {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 37px;
-  pointer-events: none;
-}
-
-.dimlines path {
-  fill: none;
-  stroke: var(--ctl-line);
-  stroke-width: 1.5;
-  vector-effect: non-scaling-stroke;
-  transition: stroke 0.15s ease;
-}
-
-.dimwrap:has(.dimlock[aria-pressed="true"]) .dimlines path {
-  stroke: var(--mint);
-}
-
+/* Aspect-ratio lock at the right of the height field. While locked, both
+   size boxes get the green highlight (below) along with the lock itself;
+   while unlocked there is no green. */
 .dimlock {
-  position: absolute;
-  top: 3px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 1;
-  width: 26px;
-  height: 26px;
+  flex: none;
+  width: 28px;
+  height: 35px;
   display: grid;
   place-items: center;
   border: 1px solid var(--ctl-line);
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--ctl-bg);
   color: var(--dim2);
   transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.dims:has(.dimlock[aria-pressed="true"]) .dim input {
+  border-color: var(--mint);
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 .dimlock:hover {
@@ -704,7 +675,7 @@ button:focus-visible {
 
 .dimlock[aria-pressed="true"] {
   background: var(--chip-bg);
-  border-color: var(--chip-line);
+  border-color: var(--mint);
   color: var(--chip-ink);
 }
 
@@ -1761,8 +1732,8 @@ input[type="range"]#qualityRange {
   }
 
   .dimlock {
-    width: 24px;
-    height: 24px;
+    width: 28px;
+    height: 32px;
   }
 
   .qline {
