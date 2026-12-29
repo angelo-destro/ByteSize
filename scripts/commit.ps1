@@ -32,7 +32,7 @@ if ($Graphify) {
   Write-Warning "graphify not found on PATH; committing without a graph refresh."
 }
 
-# 2. Stage everything (graph outputs included; caches/build artifacts are gitignored).
+# 2. Stage everything (graphify-out/ is gitignored and stays local).
 git add -A
 if (Test-Path ".githooks\pre-commit") { git update-index --chmod=+x .githooks/pre-commit }
 # Pushes use the `gh` login (run `gh auth setup-git` once per machine).
