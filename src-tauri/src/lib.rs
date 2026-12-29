@@ -92,14 +92,23 @@ fn inspect_one(path: PathBuf) -> InspectResult {
     let name = file_name(&path);
     let bytes = fs::metadata(&path).ok().map(|m| m.len());
     match probe_dimensions(&path) {
-        Ok((width, height)) => InspectResult {
-            path: path_str,
-            name,
-            width: Some(width),
-            height: Some(height),
-            bytes,
-            error: None,
-        },
+        Ok((width, height)) => {
+            let error = if (width as u64) * (height as u64) > MAX_PIXELS {
+                Some(format!(
+                    "Image is over the {MAX_PIXELS} megapixel safety limit for v1"
+                ))
+            } else {
+                None
+            };
+            InspectResult {
+                path: path_str,
+                name,
+                width: Some(width),
+                height: Some(height),
+                bytes,
+                error,
+            }
+        }
         Err(e) => InspectResult {
             path: path_str,
             name,
@@ -112,15 +121,18 @@ fn inspect_one(path: PathBuf) -> InspectResult {
 }
 
 #[tauri::command]
-fn inspect_images(paths: Vec<String>) -> Vec<InspectResult> {
-    expand_paths(&paths).into_iter().map(inspect_one).collect()
+async fn inspect_images(paths: Vec<String>) -> Vec<InspectResult> {
+    tauri::async_runtime::spawn_blocking(move || {
+        expand_paths(&paths).into_iter().map(inspect_one).collect()
+    })
+    .await
+    .unwrap_or_default()
 }
 
 fn parse_format(requested: &str, source: &Path) -> (ImageFormat, String) {
     match requested {
         "jpeg" => (ImageFormat::Jpeg, "jpg".to_string()),
         "png" => (ImageFormat::Png, "png".to_string()),
-        "webp" => (ImageFormat::WebP, "webp".to_string()),
         _ => match source
             .extension()
             .and_then(|e| e.to_str())
@@ -128,7 +140,6 @@ fn parse_format(requested: &str, source: &Path) -> (ImageFormat, String) {
         {
             Some(ext) if ext == "jpg" || ext == "jpeg" => (ImageFormat::Jpeg, "jpg".to_string()),
             Some(ext) if ext == "png" => (ImageFormat::Png, "png".to_string()),
-            Some(ext) if ext == "webp" => (ImageFormat::WebP, "webp".to_string()),
             Some(ext) if ext == "gif" => (ImageFormat::Gif, "gif".to_string()),
             Some(ext) if ext == "bmp" => (ImageFormat::Bmp, "bmp".to_string()),
             _ => (ImageFormat::Png, "png".to_string()),
@@ -278,6 +289,15 @@ fn process_inner(
         .map(|m| m.len())
         .map_err(|e| format!("Cannot read file: {e}"))?;
 
+    // Refuse over-limit images from the header alone, before decoding allocates.
+    if let Ok((pw, ph)) = probe_dimensions(&job.input) {
+        if (pw as u64) * (ph as u64) > MAX_PIXELS {
+            return Err(format!(
+                "Image is over the {MAX_PIXELS} megapixel safety limit for v1"
+            ));
+        }
+    }
+
     let reader = ImageReader::open(&job.input).map_err(|e| format!("Cannot open file: {e}"))?;
     let reader = reader
         .with_guessed_format()
@@ -421,8 +441,20 @@ fn base64_encode(data: &[u8]) -> String {
 /// panel. Sized up to 1200px so the panel can show results at their actual
 /// pixel size without upscaling. Returns None for unreadable/over-limit files.
 #[tauri::command]
-fn thumbnail(path: String) -> Option<String> {
-    let reader = ImageReader::open(Path::new(&path)).ok()?;
+async fn thumbnail(path: String) -> Option<String> {
+    tauri::async_runtime::spawn_blocking(move || thumbnail_inner(&path))
+        .await
+        .unwrap_or_default()
+}
+
+fn thumbnail_inner(path: &str) -> Option<String> {
+    // Refuse over-limit images from the header alone, before decoding allocates.
+    if let Ok((w, h)) = probe_dimensions(Path::new(path)) {
+        if (w as u64) * (h as u64) > MAX_PIXELS {
+            return None;
+        }
+    }
+    let reader = ImageReader::open(Path::new(path)).ok()?;
     let reader = reader.with_guessed_format().ok()?;
     let img = reader.decode().ok()?;
     if (img.width() as u64) * (img.height() as u64) > MAX_PIXELS {

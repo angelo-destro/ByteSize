@@ -25,9 +25,8 @@ const FORMATS = [
   { id: "original", label: "Original", hint: "Keep each file’s format" },
   { id: "jpeg", label: "JPEG", hint: "Smallest · no transparency" },
   { id: "png", label: "PNG", hint: "Lossless · keeps transparency" },
-  { id: "webp", label: "WebP", hint: "Modern · small & sharp" },
 ];
-const FORMAT_LABEL = { original: "Original format", jpeg: "JPEG", png: "PNG", webp: "WebP" };
+const FORMAT_LABEL = { original: "Original format", jpeg: "JPEG", png: "PNG" };
 
 const PRESETS = [
   { id: "ig-post", group: "Social", label: "Instagram Post", short: "IG Post", w: 1080, h: 1080 },
@@ -283,6 +282,7 @@ function applyPreset(preset) {
   if (!preset) return;
   state.settings.width = clamp(preset.w, 1, 10000);
   state.settings.height = clamp(preset.h, 1, 10000);
+  if (state.aspectLock) state.lockedRatio = state.settings.width / state.settings.height;
 }
 
 function allPresets() {
@@ -361,7 +361,6 @@ function outputFormatFor(item, s) {
   const ext = (item.ext || extOf(item.name)).toLowerCase();
   if (ext === "jpg" || ext === "jpeg") return "jpeg";
   if (ext === "png") return "png";
-  if (ext === "webp") return "webp";
   if (ext === "gif") return "gif";
   if (ext === "bmp") return "bmp";
   return "png";
@@ -1274,7 +1273,7 @@ function renderPaletteList() {
     paletteActive = Math.max(0, paletteFiltered.length - 1);
   }
   if (!paletteFiltered.length) {
-    els.dpList.innerHTML = `<div class="dp-empty">${icon("search", 20)}<b>No matches for “${esc(els.dpInput.value)}”</b><span>Try “resize”, “webp”, “instagram” or “preset”.</span></div>`;
+    els.dpList.innerHTML = `<div class="dp-empty">${icon("search", 20)}<b>No matches for “${esc(els.dpInput.value)}”</b><span>Try “resize”, “png”, “instagram” or “preset”.</span></div>`;
     return;
   }
   let html = "";
