@@ -16,6 +16,7 @@ const els = {
   dropzone: $("dropzone"),
   targetWidth: $("targetWidth"),
   targetHeight: $("targetHeight"),
+  aspectLock: $("aspectLock"),
   outputFormat: $("outputFormat"),
   qualityRange: $("qualityRange"),
   qualityValue: $("qualityValue"),
@@ -90,6 +91,55 @@ const MODE_HINTS = {
 
 function syncModeHint() {
   if (els.modeHint) els.modeHint.textContent = MODE_HINTS[modeValue()] || MODE_HINTS.fit;
+}
+
+/* Aspect-ratio lock for the target box: while locked, editing width updates
+   height (and vice versa) in proportion to the ratio captured at lock time. */
+const ASPECT_LOCK_KEY = "bytesize.aspectLock";
+let aspectLocked = false;
+let lockedRatio = 1;
+
+function syncAspectLock(sourceEl) {
+  if (!aspectLocked) return;
+  const v = parseInt(sourceEl.value, 10);
+  if (!v || v < 1) return;
+  const clampDim = (n) => String(Math.min(10000, Math.max(1, n)));
+  if (sourceEl === els.targetWidth) {
+    els.targetHeight.value = clampDim(Math.round(v / lockedRatio));
+  } else if (sourceEl === els.targetHeight) {
+    els.targetWidth.value = clampDim(Math.round(v * lockedRatio));
+  }
+}
+
+function setupAspectLock() {
+  try {
+    aspectLocked = localStorage.getItem(ASPECT_LOCK_KEY) === "1";
+  } catch (err) {}
+  if (aspectLocked) lockedRatio = clampTarget(els.targetWidth) / clampTarget(els.targetHeight);
+
+  const apply = () => {
+    els.aspectLock.setAttribute("aria-pressed", String(aspectLocked));
+    els.aspectLock.setAttribute("aria-label", aspectLocked ? "Unlock target aspect ratio" : "Lock target aspect ratio");
+    els.aspectLock.title = aspectLocked
+      ? "Aspect ratio locked — editing one size updates the other"
+      : "Lock width and height together";
+  };
+  apply();
+
+  els.aspectLock.addEventListener("click", () => {
+    aspectLocked = !aspectLocked;
+    if (aspectLocked) lockedRatio = clampTarget(els.targetWidth) / clampTarget(els.targetHeight);
+    apply();
+    try {
+      localStorage.setItem(ASPECT_LOCK_KEY, aspectLocked ? "1" : "0");
+    } catch (err) {}
+  });
+  [els.targetWidth, els.targetHeight].forEach((el) => {
+    el.addEventListener("input", () => {
+      syncAspectLock(el);
+      renderList();
+    });
+  });
 }
 
 function fmtBytes(bytes) {
@@ -754,6 +804,7 @@ function init() {
   setupWindowControls();
   setupDragDrop();
 
+  setupAspectLock();
   [els.targetWidth, els.targetHeight, els.outputFormat, els.dontUpscale].forEach((el) => {
     el.addEventListener("input", renderList);
     el.addEventListener("change", renderList);

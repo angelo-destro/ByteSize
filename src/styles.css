@@ -636,6 +636,50 @@ button:focus-visible {
   color: var(--dim2);
 }
 
+/* Aspect-ratio lock between the width and height fields. */
+.dimlock {
+  flex: none;
+  width: 28px;
+  height: 35px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--ctl-line);
+  border-radius: 10px;
+  background: var(--ctl-bg);
+  color: var(--dim2);
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.dimlock:hover {
+  border-color: var(--ghost-hover-line);
+  color: var(--ink);
+}
+
+.dimlock svg {
+  width: 13px;
+  height: 13px;
+  display: block;
+  grid-area: 1 / 1;
+}
+
+.dimlock .glyph-lock {
+  display: none;
+}
+
+.dimlock[aria-pressed="true"] {
+  background: var(--chip-bg);
+  border-color: var(--chip-line);
+  color: var(--chip-ink);
+}
+
+.dimlock[aria-pressed="true"] .glyph-lock {
+  display: block;
+}
+
+.dimlock[aria-pressed="true"] .glyph-unlock {
+  display: none;
+}
+
 .inp {
   position: relative;
   margin-top: 5px;
@@ -1677,7 +1721,8 @@ input[type="range"]#qualityRange {
   }
 
   .inp input,
-  .inp select {
+  .inp select,
+  .dimlock {
     height: 32px;
   }
 
