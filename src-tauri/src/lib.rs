@@ -593,6 +593,29 @@ async fn resize_batch(
     result.unwrap_or_default()
 }
 
+/// Check for a newer signed release and install it in the background.
+/// Returns "installed:<version>" when an update was installed, else "latest".
+async fn check_and_install_updates(app: &tauri::AppHandle) -> Result<String, String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let updater = app.updater().map_err(|e| e.to_string())?;
+    match updater.check().await.map_err(|e| e.to_string())? {
+        Some(update) => {
+            let version = update.version.clone();
+            update
+                .download_and_install(|_, _| {}, || {})
+                .await
+                .map_err(|e| e.to_string())?;
+            Ok(format!("installed:{version}"))
+        }
+        None => Ok("latest".to_string()),
+    }
+}
+
+#[tauri::command]
+async fn check_for_updates(app: tauri::AppHandle) -> Result<String, String> {
+    check_and_install_updates(&app).await
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -603,16 +626,16 @@ pub fn run() {
             // startup. Failures are ignored: offline, or no release published yet.
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
-                use tauri_plugin_updater::UpdaterExt;
-                if let Ok(updater) = handle.updater() {
-                    if let Ok(Some(update)) = updater.check().await {
-                        let _ = update.download_and_install(|_, _| {}, || {}).await;
-                    }
-                }
+                let _ = check_and_install_updates(&handle).await;
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![inspect_images, resize_batch, thumbnail])
+        .invoke_handler(tauri::generate_handler![
+            inspect_images,
+            resize_batch,
+            thumbnail,
+            check_for_updates
+        ])
         .run(tauri::generate_context!())
         .expect("error while running ByteSize");
 }

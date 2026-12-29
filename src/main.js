@@ -1095,6 +1095,26 @@ function initTheme() {
   applyTheme(saved);
 }
 
+let checkingUpdates = false;
+
+async function checkForUpdates() {
+  if (checkingUpdates) return;
+  checkingUpdates = true;
+  toast("Checking for updates…", "info");
+  try {
+    const res = await invoke("check_for_updates");
+    if (typeof res === "string" && res.startsWith("installed:")) {
+      toast(`Updated to v${res.slice("installed:".length)} — restart ByteSize to finish`, "ok");
+    } else {
+      toast(`ByteSize is up to date (${els.versionBadge.textContent.trim()})`, "ok");
+    }
+  } catch (err) {
+    toast(`Update check failed: ${(err && err.message) || err}`, "err");
+  } finally {
+    checkingUpdates = false;
+  }
+}
+
 /* -------------------------------------------------------------- zooming --- */
 
 function setZoom(zoom) {
@@ -1503,6 +1523,9 @@ function handleAppClick(e) {
     case "theme":
       toggleTheme();
       return;
+    case "checkUpdates":
+      checkForUpdates();
+      return;
     case "reset":
       resetSettings();
       renderAll();
@@ -1807,6 +1830,12 @@ function init() {
   observeStage();
 
   els.app.addEventListener("click", handleAppClick);
+  els.versionBadge.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      checkForUpdates();
+    }
+  });
   els.presetSelect.addEventListener("change", () => {
     const p = presetById(els.presetSelect.value);
     if (p) {
