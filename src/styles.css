@@ -1191,9 +1191,9 @@ input[type="range"]#qualityRange {
   background: var(--mint);
 }
 
-.splitter:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: -2px;
+/* Focus highlight stays on the grip itself, never the whole splitter strip. */
+.splitter:focus-visible .grip {
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 .splitter.split-hidden {
