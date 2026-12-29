@@ -28,9 +28,6 @@
   --tb-line: rgba(255, 255, 255, 0.06);
   --tb-ink: #f2faf7;
   --tbrand-weight: 600;
-  --tb-badge-bg: linear-gradient(135deg, #35d8a8, #1bb8a6);
-  --tb-badge-ink: #0a1a15;
-  --tb-badge-line: transparent;
   --tb-glyph: #7f9892;
   --tb-hover: rgba(255, 255, 255, 0.08);
   --theme-bg: rgba(255, 255, 255, 0.06);
@@ -169,9 +166,6 @@
   --tb-line: rgba(13, 64, 52, 0.1);
   --tb-ink: #0d2a24;
   --tbrand-weight: 700;
-  --tb-badge-bg: #dff3ec;
-  --tb-badge-ink: #0b6b58;
-  --tb-badge-line: #bfe3d7;
   --tb-glyph: #5d7f77;
   --tb-hover: rgba(13, 64, 52, 0.08);
   --theme-bg: rgba(255, 255, 255, 0.72);
@@ -396,20 +390,6 @@ button:focus-visible {
   height: 23px;
   display: block;
   pointer-events: none;
-}
-
-.tbrand em {
-  font-style: normal;
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  line-height: 1.2;
-  color: var(--tb-badge-ink);
-  background: var(--tb-badge-bg);
-  border: 1px solid var(--tb-badge-line);
-  padding: 2px 6px;
-  border-radius: 6px;
-  margin-left: 3px;
 }
 
 .tbtools {
