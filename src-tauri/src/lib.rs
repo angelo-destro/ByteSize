@@ -593,27 +593,55 @@ async fn resize_batch(
     result.unwrap_or_default()
 }
 
-/// Check for a newer signed release and install it in the background.
-/// Returns "installed:<version>" when an update was installed, else "latest".
-async fn check_and_install_updates(app: &tauri::AppHandle) -> Result<String, String> {
+async fn fetch_update(
+    app: &tauri::AppHandle,
+) -> Result<Option<tauri_plugin_updater::Update>, String> {
     use tauri_plugin_updater::UpdaterExt;
     let updater = app.updater().map_err(|e| e.to_string())?;
-    match updater.check().await.map_err(|e| e.to_string())? {
+    updater.check().await.map_err(|e| e.to_string())
+}
+
+#[derive(serde::Serialize)]
+struct UpdateInfo {
+    current_version: String,
+    latest_version: String,
+    date: Option<String>,
+    notes: Option<String>,
+}
+
+#[tauri::command]
+async fn check_update(app: tauri::AppHandle) -> Result<Option<UpdateInfo>, String> {
+    match fetch_update(&app).await? {
+        Some(update) => Ok(Some(UpdateInfo {
+            current_version: update.current_version.clone(),
+            latest_version: update.version.clone(),
+            date: update.date.map(|d| {
+                let s = d.to_string();
+                if s.len() >= 10 {
+                    s[..10].to_string()
+                } else {
+                    s
+                }
+            }),
+            notes: update.body.clone(),
+        })),
+        None => Ok(None),
+    }
+}
+
+#[tauri::command]
+async fn install_update(app: tauri::AppHandle) -> Result<String, String> {
+    match fetch_update(&app).await? {
         Some(update) => {
             let version = update.version.clone();
             update
                 .download_and_install(|_, _| {}, || {})
                 .await
                 .map_err(|e| e.to_string())?;
-            Ok(format!("installed:{version}"))
+            Ok(version)
         }
-        None => Ok("latest".to_string()),
+        None => Err("No update available".to_string()),
     }
-}
-
-#[tauri::command]
-async fn check_for_updates(app: tauri::AppHandle) -> Result<String, String> {
-    check_and_install_updates(&app).await
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -626,7 +654,9 @@ pub fn run() {
             // startup. Failures are ignored: offline, or no release published yet.
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
-                let _ = check_and_install_updates(&handle).await;
+                if let Ok(Some(update)) = fetch_update(&handle).await {
+                    let _ = update.download_and_install(|_, _| {}, || {}).await;
+                }
             });
             Ok(())
         })
@@ -634,7 +664,8 @@ pub fn run() {
             inspect_images,
             resize_batch,
             thumbnail,
-            check_for_updates
+            check_update,
+            install_update
         ])
         .run(tauri::generate_context!())
         .expect("error while running ByteSize");

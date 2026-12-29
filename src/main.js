@@ -158,6 +158,16 @@ const els = {
   pmH: $("pmH"),
   pmError: $("pmError"),
   helpModal: $("helpModal"),
+  updateModal: $("updateModal"),
+  updateCurrent: $("updateCurrent"),
+  updateLatest: $("updateLatest"),
+  updateDate: $("updateDate"),
+  updateNotesRow: $("updateNotesRow"),
+  updateNotes: $("updateNotes"),
+  updateStatus: $("updateStatus"),
+  updateStatusText: $("updateStatusText"),
+  updateSpin: $("updateSpin"),
+  updateInstallBtn: $("updateInstallBtn"),
 };
 
 /* --------------------------------------------------------------- state ---- */
@@ -1095,23 +1105,101 @@ function initTheme() {
   applyTheme(saved);
 }
 
-let checkingUpdates = false;
+let updateOpen = false;
+let updateCloseTimer = 0;
+let updateReturnFocus = null;
+let updateBusy = false;
 
-async function checkForUpdates() {
-  if (checkingUpdates) return;
-  checkingUpdates = true;
-  toast("Checking for updates…", "info");
+function setUpdateStatus(text, tone) {
+  els.updateStatusText.textContent = text;
+  els.updateStatus.className = "update-status" + (tone ? ` is-${tone}` : "");
+  els.updateSpin.style.display = tone === "busy" ? "" : "none";
+}
+
+function openUpdateDialog() {
+  if (updateOpen) return;
+  clearTimeout(updateCloseTimer);
+  updateOpen = true;
+  updateReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  els.updateCurrent.textContent = els.versionBadge.textContent.trim() || "—";
+  els.updateLatest.textContent = "Checking…";
+  els.updateDate.textContent = "—";
+  els.updateNotesRow.hidden = true;
+  els.updateNotes.textContent = "";
+  els.updateInstallBtn.hidden = true;
+  els.updateInstallBtn.disabled = true;
+  setUpdateStatus("Checking for updates…", "busy");
+  els.updateModal.hidden = false;
+  requestAnimationFrame(() => els.updateModal.classList.add("in"));
+  setTimeout(() => {
+    if (!updateOpen) return;
+    const x = els.updateModal.querySelector(".pm-x");
+    if (x) x.focus({ preventScroll: true });
+  }, 30);
+  runUpdateCheck();
+}
+
+function closeUpdateDialog(restoreFocus = true) {
+  if (!updateOpen) return;
+  updateOpen = false;
+  els.updateModal.classList.remove("in");
+  updateCloseTimer = setTimeout(() => {
+    els.updateModal.hidden = true;
+  }, 180);
+  if (restoreFocus) {
+    const back =
+      updateReturnFocus && updateReturnFocus.isConnected && updateReturnFocus !== document.body
+        ? updateReturnFocus
+        : els.versionBadge;
+    if (back) back.focus({ preventScroll: true });
+  }
+  updateReturnFocus = null;
+}
+
+async function runUpdateCheck() {
+  if (updateBusy) return;
+  updateBusy = true;
   try {
-    const res = await invoke("check_for_updates");
-    if (typeof res === "string" && res.startsWith("installed:")) {
-      toast(`Updated to v${res.slice("installed:".length)} — restart ByteSize to finish`, "ok");
+    const info = await invoke("check_update");
+    if (!updateOpen) return;
+    if (!info) {
+      els.updateLatest.textContent = els.updateCurrent.textContent;
+      setUpdateStatus("You're on the latest version — no updates available.", "ok");
     } else {
-      toast(`ByteSize is up to date (${els.versionBadge.textContent.trim()})`, "ok");
+      els.updateLatest.textContent = "v" + (info.latest_version || "");
+      els.updateDate.textContent = info.date || "—";
+      if (info.notes) {
+        els.updateNotes.textContent = info.notes;
+        els.updateNotesRow.hidden = false;
+      }
+      setUpdateStatus("A newer version is ready to install.", "");
+      els.updateInstallBtn.hidden = false;
+      els.updateInstallBtn.disabled = false;
     }
   } catch (err) {
-    toast(`Update check failed: ${(err && err.message) || err}`, "err");
+    if (updateOpen) setUpdateStatus(`Couldn't check for updates: ${(err && err.message) || err}`, "error");
   } finally {
-    checkingUpdates = false;
+    updateBusy = false;
+  }
+}
+
+async function installPendingUpdate() {
+  if (updateBusy) return;
+  updateBusy = true;
+  els.updateInstallBtn.disabled = true;
+  setUpdateStatus("Downloading and installing…", "busy");
+  try {
+    const version = await invoke("install_update");
+    if (!updateOpen) return;
+    els.updateInstallBtn.hidden = true;
+    els.updateLatest.textContent = "v" + version;
+    setUpdateStatus(`Updated to v${version} — restart ByteSize to finish`, "ok");
+  } catch (err) {
+    if (!updateOpen) return;
+    els.updateInstallBtn.disabled = false;
+    setUpdateStatus(`Install failed: ${(err && err.message) || err}`, "error");
+  } finally {
+    updateBusy = false;
   }
 }
 
@@ -1460,6 +1548,10 @@ function handleAppClick(e) {
     closeHelp();
     return;
   }
+  if (target.closest("[data-update-close]")) {
+    closeUpdateDialog();
+    return;
+  }
 
   const zoomBtn = target.closest(".zoom-seg [data-zoom]");
   if (zoomBtn) {
@@ -1524,7 +1616,7 @@ function handleAppClick(e) {
       toggleTheme();
       return;
     case "checkUpdates":
-      checkForUpdates();
+      openUpdateDialog();
       return;
     case "reset":
       resetSettings();
@@ -1691,7 +1783,7 @@ function onGlobalKeydown(e) {
 
   if (mod && key === "o") {
     e.preventDefault();
-    if (!modalOpen) {
+    if (!modalOpen && !updateOpen) {
       if (paletteOpen) closePalette();
       pickImages();
     }
@@ -1704,7 +1796,7 @@ function onGlobalKeydown(e) {
   }
   if (mod && key === "k") {
     e.preventDefault();
-    if (modalOpen) return;
+    if (modalOpen || updateOpen) return;
     openPalette();
     return;
   }
@@ -1719,6 +1811,11 @@ function onGlobalKeydown(e) {
       closePalette();
       return;
     }
+    if (updateOpen) {
+      e.preventDefault();
+      closeUpdateDialog();
+      return;
+    }
     if (helpOpen) {
       e.preventDefault();
       closeHelp();
@@ -1728,7 +1825,7 @@ function onGlobalKeydown(e) {
   if (typing || mod || e.altKey) return;
   if (e.key === "?") {
     e.preventDefault();
-    if (!paletteOpen) openHelp();
+    if (!paletteOpen && !updateOpen) openHelp();
     return;
   }
   if (key === "z") {
@@ -1833,9 +1930,10 @@ function init() {
   els.versionBadge.addEventListener("keydown", (e) => {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      checkForUpdates();
+      openUpdateDialog();
     }
   });
+  els.updateInstallBtn.addEventListener("click", installPendingUpdate);
   els.presetSelect.addEventListener("change", () => {
     const p = presetById(els.presetSelect.value);
     if (p) {
