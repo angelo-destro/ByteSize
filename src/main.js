@@ -345,6 +345,7 @@ function renderList() {
 /* ---------- preview pane + thumbnails ---------- */
 
 let previewItem = null;
+let lastPreviewMode = null;
 let thumbQueue = [];
 let thumbActive = 0;
 
@@ -400,6 +401,7 @@ function refreshPreview() {
     canvas.className = "pcanvas fit is-empty";
     setEmptyText("No preview yet", "Add images and click a thumbnail to see the result here.");
     fitPreviewCanvas([3, 2]);
+    lastPreviewMode = modeValue();
     return;
   }
   const item = previewItem;
@@ -411,7 +413,15 @@ function refreshPreview() {
     ? item.width + "×" + item.height + " → " + p[0] + "×" + p[1] +
       " · " + (MODE_LABELS[mode] || mode) + " · box " + box.width + "×" + box.height
     : item.name;
-  canvas.className = "pcanvas " + mode + (item.thumb ? " has-image" : " is-empty");
+  const modeChanged = lastPreviewMode !== null && lastPreviewMode !== mode;
+  lastPreviewMode = mode;
+  canvas.className =
+    "pcanvas " + mode +
+    (item.thumb ? " has-image" : " is-empty") +
+    (modeChanged && item.thumb ? " mode-anim" : "");
+  if (modeChanged && item.thumb) {
+    setTimeout(() => canvas.classList.remove("mode-anim"), 280);
+  }
   if (item.thumb) els.previewImg.src = item.thumb;
   else {
     els.previewImg.removeAttribute("src");
