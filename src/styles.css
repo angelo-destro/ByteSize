@@ -603,7 +603,7 @@ button:focus-visible {
   cursor: pointer;
 }
 
-.seg span {
+.seg label span {
   display: block;
   padding: 5px 0;
   text-align: center;
