@@ -81,7 +81,7 @@ function modeValue() {
   return checked ? checked.value : "fit";
 }
 
-const MODE_LABELS = { fit: "Fit", fill: "Fill crop", pad: "Pad" };
+const MODE_LABELS = { fit: "Fit image", fill: "Crop canvas", pad: "Pad canvas" };
 /* Aspect-ratio lock for the target box: while locked, editing width updates
    height (and vice versa) in proportion to the ratio captured at lock time. */
 const ASPECT_LOCK_KEY = "bytesize.aspectLock";
