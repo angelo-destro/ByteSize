@@ -122,8 +122,6 @@
   --sc-err-line: rgba(255, 110, 90, 0.3);
   --empty-line: rgba(255, 255, 255, 0.14);
   --empty-ink: #99a3ae;
-  --foot-ink: #8e99a5;
-  --foot-code: #a3adb8;
   --scroll: rgba(255, 255, 255, 0.16);
   --scroll-hover: rgba(255, 255, 255, 0.26);
   --shadow-panel: 0 16px 36px rgba(0, 0, 0, 0.38);
@@ -244,8 +242,6 @@
   --sc-err-line: #f0b9b0;
   --empty-line: rgba(13, 64, 52, 0.16);
   --empty-ink: #527269;
-  --foot-ink: #6c8c84;
-  --foot-code: #3f6258;
   --scroll: rgba(13, 64, 52, 0.18);
   --scroll-hover: rgba(13, 64, 52, 0.3);
   --shadow-panel: 0 16px 36px rgba(14, 66, 54, 0.08);
@@ -1399,8 +1395,7 @@ input[type="range"]#qualityRange {
   font-size: 12.5px;
 }
 
-.main.focus-preview .queue,
-.main.focus-preview .foot {
+.main.focus-preview .queue {
   display: none;
 }
 
@@ -1552,23 +1547,6 @@ input[type="range"]#qualityRange {
   max-width: 46ch;
 }
 
-.foot {
-  flex: none;
-  font-size: 10.5px;
-  color: var(--foot-ink);
-  padding: 0 4px;
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  line-height: 1.35;
-}
-
-.foot code {
-  font-family: inherit;
-  color: var(--foot-code);
-  white-space: nowrap;
-}
-
 /* ---------- narrower / shorter windows ---------- */
 
 @media (max-width: 940px) {
@@ -1647,10 +1625,6 @@ input[type="range"]#qualityRange {
   .drop {
     min-height: 96px;
     padding: 10px 16px;
-  }
-
-  .foot {
-    padding: 0 2px;
   }
 }
 
