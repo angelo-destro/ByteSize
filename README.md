@@ -31,7 +31,7 @@ The workspace is split into two focused panes: resize controls on the left and a
 - **Queue multiple images** — drop files or folders onto the window, or paste a list of paths. Folders are scanned recursively for images, and duplicates are skipped.
 - **Resize to your target size** — enter a target width and height (each 1–10,000 px). Every image is scaled to fit inside that box with its aspect ratio preserved, so no output exceeds either dimension.
 - **Prevent upscaling** — keep images that are already smaller than the target at their original dimensions (on by default).
-- **Format and quality control** — keep each file's original format or export the batch as JPEG, PNG, or WebP. The quality slider (10–100) applies to JPEG output.
+- **Format and quality control** — keep each file's original format or export the batch as JPEG or PNG. The quality slider (10–100) applies to JPEG output.
 - **Flexible output** — write copies to a `bytesize-output` folder next to each source, or send the whole batch to a custom folder.
 - **Clear results** — every row shows source dimensions, output dimensions, output path, status, and output size. Batch tiles summarize size before, after, and saved.
 - **Two built-in themes** — switch between Pine Darkroom and Pine Daylight from the custom title bar.
@@ -56,14 +56,14 @@ If two outputs in the same batch would share a name, the later one receives a nu
 - **Bounded parallelism** — work runs on a small worker pool sized to the batch: one worker if any image exceeds 12 MP, up to two above 4 MP, and up to four otherwise.
 - **Safe writes** — resized images are encoded in memory, written to a temporary file, and renamed into place.
 - **Safety limit** — images over 60 megapixels are rejected in v1 to keep memory use in check.
-- **Format support** — reads JPEG, PNG, WebP, GIF, and BMP; exports JPEG, PNG, WebP, or the original format.
+- **Format support** — reads JPEG, PNG, WebP, GIF, and BMP; exports JPEG or PNG, or each file's original format.
 
 ## Status
 
 ByteSize is at **v0.1.0**. The resizing workflow and desktop interface are in place; packaging and release tooling are next.
 
 - [x] Batch resize to a target width × height box with aspect ratio preserved
-- [x] JPEG, PNG, WebP, GIF, and BMP input; JPEG, PNG, and WebP export
+- [x] JPEG, PNG, WebP, GIF, and BMP input; JPEG and PNG export (or original format)
 - [x] JPEG quality control, no-upscale guard, and custom output folder
 - [x] Drag-and-drop, pasted paths, recursive folder expansion, and duplicate filtering
 - [x] Pine Darkroom and Pine Daylight themes with a custom title bar
