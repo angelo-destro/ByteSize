@@ -23,7 +23,9 @@ Notes:
 - `graphify update` is code-only. If doc/image files changed semantically
   (README, HTML copy, icons), run the full graphify update flow from the
   graphify skill (`/graphify --update`) so their concepts refresh too.
-- Never commit `src-tauri/target/`, `node_modules/`, or graphify cache/dotfiles —
-  these are gitignored.
+- Never commit `src-tauri/target/`, `node_modules/`, graphify cache/dotfiles,
+  or dated graphify backup folders — these are gitignored.
+- Pushes must use the GitHub CLI login: run `gh auth setup-git` once per
+  machine so git credentials come from `gh`, not a stale Windows credential.
 - If the graph update, commit, or push fails, stop and report the failure
   instead of claiming the edit is done.
