@@ -1085,7 +1085,7 @@ function toggleTheme() {
 }
 
 function initTheme() {
-  let saved = "dark";
+  let saved = "light";
   try {
     const v = localStorage.getItem(THEME_KEY);
     if (v === "light" || v === "dark") saved = v;

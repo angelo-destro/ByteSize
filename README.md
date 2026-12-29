@@ -16,15 +16,15 @@
   <a href="https://github.com/angelo-destro/ByteSize/releases"><img src="https://img.shields.io/badge/version-0.1.0-12A879?style=flat-square" alt="Version 0.1.0" /></a>
 </p>
 
-| Command Deck (dark, default) | Command Deck (light) |
+| Light theme | Dark theme |
 | :---: | :---: |
-| ![ByteSize in the Command Deck dark theme](branding/screenshots/pine-darkroom.png) | ![ByteSize in the Command Deck light theme](branding/screenshots/pine-daylight.png) |
+| ![ByteSize in the light theme](branding/screenshots/pine-daylight.png) | ![ByteSize in the dark theme](branding/screenshots/pine-darkroom.png) |
 
 ## Overview
 
 ByteSize is a desktop batch image resizer built with Tauri 2 and Rust. Add multiple images or whole folders, set one target size for the batch, and export resized copies with before-and-after dimensions and size savings shown for every file.
 
-The workspace centers on a large preview canvas with the queue in a filmstrip below and resize controls in the sidebar on the right. **Command Deck dark** is the default theme, and the built-in light theme applies the same layout in a light palette. Everything runs locally on your machine.
+The workspace centers on a large preview canvas with the queue in a filmstrip below and resize controls in the sidebar on the right. **Light** is the default theme, and the built-in dark theme applies the same layout in a dark palette. Everything runs locally on your machine.
 
 ## Features
 
@@ -35,7 +35,7 @@ The workspace centers on a large preview canvas with the queue in a filmstrip be
 - **Format and quality control** — keep each file's original format or export the batch as JPEG or PNG. The quality slider (10–100) applies to JPEG output.
 - **Flexible output** — write copies to a `bytesize-output` folder next to each source, or send the whole batch to a custom folder.
 - **Clear results** — every row shows source dimensions, output dimensions, output path, status, and output size. Batch tiles summarize size before, after, and saved.
-- **Two built-in themes** — switch between the dark and light Command Deck themes with the sun/moon button in the bottom rail, directly above Keyboard shortcuts.
+- **Two built-in themes** — light is the default; switch to the dark theme with the sun/moon button in the bottom rail, directly above Keyboard shortcuts.
 
 ## Output
 
