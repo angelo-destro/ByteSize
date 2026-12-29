@@ -38,7 +38,6 @@ const els = {
   themeToggle: $("themeToggle"),
   themeLabel: $("themeLabel"),
   versionBadge: $("versionBadge"),
-  modeHint: $("modeHint"),
   previewPane: $("previewPane"),
   previewStage: $("previewStage"),
   previewCanvas: $("previewCanvas"),
@@ -83,16 +82,6 @@ function modeValue() {
 }
 
 const MODE_LABELS = { fit: "Fit", fill: "Fill crop", pad: "Pad" };
-const MODE_HINTS = {
-  fit: "Images fit inside this box — aspect ratio preserved.",
-  fill: "Scaled to fill the box, then center-cropped.",
-  pad: "Centered on an exact-size canvas — nothing is cut off."
-};
-
-function syncModeHint() {
-  if (els.modeHint) els.modeHint.textContent = MODE_HINTS[modeValue()] || MODE_HINTS.fit;
-}
-
 /* Aspect-ratio lock for the target box: while locked, editing width updates
    height (and vice versa) in proportion to the ratio captured at lock time. */
 const ASPECT_LOCK_KEY = "bytesize.aspectLock";
@@ -810,9 +799,8 @@ function init() {
     el.addEventListener("change", renderList);
   });
   document.querySelectorAll('input[name="resizeMode"]').forEach((radio) => {
-    radio.addEventListener("change", () => { syncModeHint(); renderList(); });
+    radio.addEventListener("change", () => { renderList(); });
   });
-  syncModeHint();
   // Refit once the thumbnail loads so its natural size can cap the display.
   els.previewImg.addEventListener("load", () => {
     if (!previewItem) return;
