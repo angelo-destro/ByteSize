@@ -26,3 +26,6 @@ dist-ssr
 
 # Graphify knowledge graph (local only)
 graphify-out/
+
+# Docs screenshots (local only)
+docs/screenshots/
