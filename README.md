@@ -36,7 +36,7 @@ The workspace centers on a large preview canvas with the queue in a filmstrip be
 - **Format and quality control** — keep each file's original format or export the batch as JPEG, PNG, or WebP. The quality slider (10–100) applies to JPEG and WebP output.
 - **Flexible output** — write copies to a `bytesize-output` folder next to each source, or send the whole batch to a custom folder.
 - **Clear results** — every row shows source dimensions, output dimensions, output path, status, and output size. Batch tiles summarize size before, after, and saved.
-- **Two built-in themes** — light is the default; switch to the dark theme with the sun/moon button in the bottom rail, directly above Keyboard shortcuts.
+- **Two built-in themes** — light is the default; switch themes with the sun/moon button in the top rail, under the divider above Keyboard shortcuts.
 
 ## Output
 
