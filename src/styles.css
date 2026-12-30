@@ -1241,7 +1241,7 @@ html[data-theme="light"] .rail-btn .glyph-moon {
 
 .sect-head {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: 10px;
   min-width: 0;
@@ -1608,12 +1608,6 @@ html[data-theme="light"] .rail-btn .glyph-moon {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-}
-
-.mini-lbl {
-  font-size: 10.5px;
-  font-weight: 600;
-  color: var(--muted);
 }
 
 .qval {
