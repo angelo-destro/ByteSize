@@ -698,15 +698,19 @@ function renderStage() {
   if (!(availH > 60)) availH = 400;
 
   const zoom = state.view.zoom;
+  // Fit frames the whole target box so the fitted image's slack stays visible
+  // inside it; the other modes output exactly the box, so est already equals it.
+  const frameW = s.mode === "fit" ? s.width : est.w;
+  const frameH = s.mode === "fit" ? s.height : est.h;
   let fw;
   let fh;
   if (zoom === "100") {
-    fw = est.w;
-    fh = est.h;
+    fw = frameW;
+    fh = frameH;
   } else {
-    const k = Math.min(availW / est.w, availH / est.h);
-    fw = est.w * k;
-    fh = est.h * k;
+    const k = Math.min(availW / frameW, availH / frameH);
+    fw = frameW * k;
+    fh = frameH * k;
   }
   fw = Math.max(20, Math.floor(fw));
   fh = Math.max(20, Math.floor(fh));
