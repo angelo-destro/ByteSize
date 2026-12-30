@@ -295,13 +295,6 @@ body {
   transition-delay: 0.28s;
 }
 
-.rail-sep {
-  width: 22px;
-  height: 1px;
-  background: var(--line);
-  margin: 4px 0;
-}
-
 .rail-grow {
   flex: 1;
 }
