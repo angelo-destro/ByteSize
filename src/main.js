@@ -674,7 +674,7 @@ function syncControls() {
   els.qualityRange.disabled = s.format === "png";
   els.qualityRange.style.setProperty("--pct", (((s.quality - 10) / 90) * 100).toFixed(1) + "%");
   els.qualityValue.textContent = `${s.quality}%`;
-  els.qualityField.classList.toggle("is-off", s.format === "png");
+  els.qualityField.classList.toggle("is-dimmed", s.format === "png");
   els.formatLabel.textContent = FORMAT_LABEL[s.format] || s.format;
 
   const sig = state.customPresets.map((p) => `${p.id}:${p.label}:${p.w}:${p.h}`).join("|");
