@@ -15,9 +15,6 @@ $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $RepoRoot
 
-# Keep the committed pre-commit hook active for this clone.
-git config core.hooksPath .githooks
-
 # 1. Refresh the knowledge graph (code-only, no LLM / no API key).
 $Graphify = $null
 $cmd = Get-Command graphify -ErrorAction SilentlyContinue
@@ -50,7 +47,6 @@ if ($secretLike.Count -gt 0) {
 }
 
 git add -u
-if (Test-Path ".githooks\pre-commit") { git update-index --chmod=+x .githooks/pre-commit }
 # Pushes use the `gh` login (run `gh auth setup-git` once per machine).
 
 if ($untracked.Count -gt 0) {
