@@ -128,14 +128,11 @@ const els = {
   filmClear: $("filmClear"),
   freshCount: $("freshCount"),
   totalCount: $("totalCount"),
+  statCount: $("statCount"),
   statBefore: $("statBefore"),
-  statBeforeSub: $("statBeforeSub"),
   statAfter: $("statAfter"),
-  statAfterSub: $("statAfterSub"),
-  savedTile: $("savedTile"),
-  statSavedLabel: $("statSavedLabel"),
-  statSaved: $("statSaved"),
-  statSavedSub: $("statSavedSub"),
+  savedPill: $("savedPill"),
+  savingsBar: $("savingsBar"),
   presetSelect: $("presetSelect"),
   deletePreset: $("deletePreset"),
   themeBtn: $("themeBtn"),
@@ -604,16 +601,22 @@ function renderCounts() {
   els.freshCount.textContent = String(fresh.length);
   els.totalCount.textContent = String(state.items.length);
 
-  els.statBefore.textContent = fmtBytes(totalOrig);
-  els.statBeforeSub.textContent = `${state.items.length} image${state.items.length === 1 ? "" : "s"}`;
-  els.statAfter.textContent = fresh.length ? fmtBytes(totalNew) : "—";
-  els.statAfterSub.textContent = fresh.length ? `${fresh.length} resized` : "Awaiting resize";
-  els.savedTile.classList.toggle("neg", grew && fresh.length > 0);
-  els.statSavedLabel.textContent = fresh.length && grew ? "Grew" : "Saved";
-  els.statSaved.textContent = fresh.length ? fmtBytes(Math.abs(saved)) : "—";
-  els.statSavedSub.textContent = fresh.length
-    ? `${savedPct}% ${grew ? "larger" : "smaller"}`
-    : "Resize to see savings";
+  const itemCount = state.items.length;
+  const hasFresh = fresh.length > 0;
+  els.statCount.textContent = `${itemCount} image${itemCount === 1 ? "" : "s"}`;
+  els.statBefore.textContent = itemCount ? fmtBytes(totalOrig) : "—";
+  els.statBefore.classList.toggle("empty-val", !itemCount);
+  els.statAfter.textContent = hasFresh ? fmtBytes(totalNew) : "—";
+  els.statAfter.classList.toggle("empty-val", !hasFresh);
+  els.statAfter.classList.toggle("accent", hasFresh && !grew);
+  els.statAfter.classList.toggle("neg", hasFresh && grew);
+  els.savedPill.classList.toggle("muted", !hasFresh);
+  els.savedPill.classList.toggle("neg", hasFresh && grew);
+  els.savedPill.textContent = hasFresh
+    ? `${grew ? "Grew" : "Saved"} ${savedPct}%`
+    : "Saved —";
+  els.savingsBar.style.width = hasFresh ? `${Math.max(0, Math.min(100, savedPct))}%` : "0%";
+  els.savingsBar.classList.toggle("neg", hasFresh && grew);
 
   const bar = els.app.querySelector(".top-progress span");
   if (bar) bar.style.width = progressPct + "%";
@@ -1203,7 +1206,7 @@ function applyTheme(theme) {
     els.themeBtn.dataset.tip = light ? "Dark mode" : "Light mode";
   }
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute("content", light ? "#eceff1" : "#0a0d10");
+  if (meta) meta.setAttribute("content", light ? "#edf0ef" : "#0b0f11");
 }
 
 function toggleTheme() {

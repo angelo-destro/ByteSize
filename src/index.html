@@ -5,7 +5,7 @@
     <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#eceff1" />
+    <meta name="theme-color" content="#edf0ef" />
     <title>ByteSize</title>
     <script src="theme-init.js"></script>
     <link rel="stylesheet" href="fonts.css" />
@@ -59,7 +59,7 @@
     <div id="app">
       <header class="top" data-tauri-drag-region="deep">
         <div class="brand">
-          <img class="bs-logo" src="assets/logo.svg" width="28" height="28" alt="" draggable="false" />
+          <img class="bs-logo" src="assets/logo.svg" width="26" height="26" alt="" draggable="false" />
           <span class="brand-name">ByteSize</span>
           <span class="brand-ver" id="versionBadge" role="button" tabindex="0" data-action="checkUpdates" title="Check for updates" aria-label="Check for updates">v0.1.0</span>
         </div>
@@ -177,50 +177,37 @@
       </main>
 
       <aside class="side" aria-label="Resize settings">
-        <div class="telemetry">
-          <div class="tele-head">
-            <span class="mono-lbl">Batch telemetry</span>
-            <span class="tele-live">live</span>
+        <div class="telemetry summary sum-c" role="group" aria-label="Batch size stats">
+          <div class="sum-top">
+            <span class="glabel" id="statCount">0 images</span>
+            <span class="save-pill muted" id="savedPill">Saved —</span>
           </div>
-          <div data-slot="stats" aria-label="Batch size stats">
-            <div class="stat">
-              <span class="stat-k">Before</span>
-              <strong class="stat-v" id="statBefore">0 B</strong>
-              <span class="stat-s" id="statBeforeSub">0 images</span>
-            </div>
-            <div class="stat">
-              <span class="stat-k">After</span>
-              <strong class="stat-v" id="statAfter">—</strong>
-              <span class="stat-s" id="statAfterSub">Awaiting resize</span>
-            </div>
-            <div class="stat stat-hi" id="savedTile">
-              <span class="stat-k"><span id="statSavedLabel">Saved</span><span class="stat-ic"><svg class="ic" width="10" height="10" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-trending-up" /></svg></span></span>
-              <strong class="stat-v" id="statSaved">—</strong>
-              <span class="stat-s" id="statSavedSub">Resize to see savings</span>
-            </div>
+          <div class="sum-big">
+            <b id="statBefore" class="empty-val">—</b><span aria-hidden="true">→</span><b id="statAfter" class="empty-val">—</b>
           </div>
+          <div class="bar" aria-hidden="true"><span id="savingsBar"></span></div>
         </div>
 
         <div class="settings-scroll">
           <section class="sect">
-            <div class="sect-head"><span class="mono-lbl">Preset</span></div>
-            <div class="inp sel-inp">
-              <select id="presetSelect" aria-label="Size preset"></select>
-              <span class="cv" aria-hidden="true">
-                <svg class="ic" width="15" height="15" viewBox="0 0 24 24"><use href="#i-chev-down" /></svg>
-              </span>
-            </div>
-            <div class="preset-acts">
-              <button type="button" class="preset-new" data-action="newPreset" title="Create a preset and add it to the dropdown">
-                <svg class="ic" width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus" /></svg><span>New preset</span>
-              </button>
-              <button type="button" class="preset-del" id="deletePreset" data-action="deletePreset" title="Delete this custom preset" aria-label="Delete this custom preset" hidden>
-                <svg class="ic" width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-trash" /></svg>
-              </button>
+            <div class="preset-row">
+              <div class="inp sel-inp">
+                <select id="presetSelect" aria-label="Size preset"></select>
+                <span class="cv" aria-hidden="true">
+                  <svg class="ic" width="15" height="15" viewBox="0 0 24 24"><use href="#i-chev-down" /></svg>
+                </span>
+              </div>
+              <div class="preset-acts">
+                <button type="button" class="preset-new" data-action="newPreset" title="Create a preset and add it to the dropdown" aria-label="New preset">
+                  <svg class="ic" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus" /></svg><span class="preset-new-label">New preset</span>
+                </button>
+                <button type="button" class="preset-del" id="deletePreset" data-action="deletePreset" title="Delete this custom preset" aria-label="Delete this custom preset" hidden>
+                  <svg class="ic" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-trash" /></svg>
+                </button>
+              </div>
             </div>
             <div class="dims-head">
-              <span class="mono-lbl">Target size</span>
-              <span class="dims-hint">All images</span>
+              <span class="flabel">Target size</span>
             </div>
             <div class="dims" role="group" aria-label="Target size, shared by the whole batch">
               <div class="inp"><span class="dimtag" aria-hidden="true">W</span><input id="targetWidth" type="number" data-bind="width" min="1" max="10000" inputmode="numeric" aria-label="Target width in pixels (shared by batch)" /></div>
@@ -262,13 +249,14 @@
               <input class="range" id="qualityRange" type="range" min="10" max="100" step="1" data-bind="quality" aria-label="Output quality" />
             </div>
             <div class="fld">
-              <div class="fld-head"><span class="mini-lbl">Output folder</span></div>
-              <div class="out-dir-row">
-                <div class="inp">
-                  <input id="outputDir" type="text" placeholder="bytesize-output (default)" autocomplete="off" spellcheck="false" aria-label="Output folder" />
-                </div>
+              <div class="fld-head"><span class="mini-lbl">Save to</span></div>
+              <div class="inp out-dir-row">
+                <span class="out-dir-ic" aria-hidden="true">
+                  <svg class="ic" width="15" height="15" viewBox="0 0 24 24"><use href="#i-folder-open" /></svg>
+                </span>
+                <input id="outputDir" type="text" placeholder="bytesize-output (default)" autocomplete="off" spellcheck="false" aria-label="Output folder" />
                 <button type="button" class="out-dir-pick" data-action="pickOutputDir" title="Choose output folder" aria-label="Choose output folder">
-                  <svg class="ic" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-folder-open" /></svg>
+                  <svg class="ic" width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-folder-open" /></svg>
                 </button>
               </div>
             </div>
