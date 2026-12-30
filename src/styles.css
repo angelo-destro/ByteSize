@@ -1311,6 +1311,7 @@ html[data-theme="light"] .rail-btn .glyph-moon {
 }
 
 .sel-inp {
+  position: relative;
   flex: 1;
   min-width: 0;
   padding: 0 10px 0 12px;
@@ -1324,12 +1325,19 @@ html[data-theme="light"] .rail-btn .glyph-moon {
 }
 
 .sel-inp select {
-  padding-right: 2px;
+  padding-right: 24px;
 }
 
+/* Overlay the chevron on the select itself so clicks on it reach the
+   select and open the dropdown, instead of landing on the container. */
 .side .inp .cv {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
   display: inline-flex;
   color: var(--muted);
+  pointer-events: none;
 }
 
 .sel-inp .cv .ic {
