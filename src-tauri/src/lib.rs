@@ -210,6 +210,7 @@ fn parse_format(requested: &str, source: &Path) -> (ImageFormat, String) {
     match requested {
         "jpeg" => (ImageFormat::Jpeg, "jpg".to_string()),
         "png" => (ImageFormat::Png, "png".to_string()),
+        "webp" => (ImageFormat::WebP, "webp".to_string()),
         _ => match source
             .extension()
             .and_then(|e| e.to_str())
@@ -217,6 +218,7 @@ fn parse_format(requested: &str, source: &Path) -> (ImageFormat, String) {
         {
             Some(ext) if ext == "jpg" || ext == "jpeg" => (ImageFormat::Jpeg, "jpg".to_string()),
             Some(ext) if ext == "png" => (ImageFormat::Png, "png".to_string()),
+            Some(ext) if ext == "webp" => (ImageFormat::WebP, "webp".to_string()),
             Some(ext) if ext == "gif" => (ImageFormat::Gif, "gif".to_string()),
             Some(ext) if ext == "bmp" => (ImageFormat::Bmp, "bmp".to_string()),
             _ => (ImageFormat::Png, "png".to_string()),
@@ -457,6 +459,33 @@ fn encode_image(img: &DynamicImage, format: ImageFormat, quality: u8) -> Result<
             encoder
                 .encode_image(&rgb)
                 .map_err(|e| format!("JPEG encode failed: {e}"))?;
+        }
+        ImageFormat::WebP => {
+            // image's WebP wrapper is lossless-only; use its underlying encoder
+            // directly so the quality slider controls lossy WebP compression.
+            let mut params = image_webp::EncoderParams::default();
+            params.use_lossy = true;
+            params.lossy_quality = quality.clamp(1, 100);
+            let mut encoder = image_webp::WebPEncoder::new(&mut cursor);
+            encoder.set_params(params);
+            let result = if img.color().has_alpha() {
+                let rgba = img.to_rgba8();
+                encoder.encode(
+                    rgba.as_raw(),
+                    rgba.width(),
+                    rgba.height(),
+                    image_webp::ColorType::Rgba8,
+                )
+            } else {
+                let rgb = img.to_rgb8();
+                encoder.encode(
+                    rgb.as_raw(),
+                    rgb.width(),
+                    rgb.height(),
+                    image_webp::ColorType::Rgb8,
+                )
+            };
+            result.map_err(|e| format!("WebP encode failed: {e}"))?;
         }
         _ => {
             img.write_to(&mut cursor, format)
@@ -1001,15 +1030,14 @@ mod tests {
 
     #[test]
     fn format_fallbacks() {
-        // WebP is no longer an output format: a WebP source falls back to PNG,
-        // and an unrecognized requested format falls through to the source format.
+        // Explicit WebP is supported, and WebP sources keep their format under Original.
         assert_eq!(
             parse_format("webp", Path::new("a.jpg")),
-            (ImageFormat::Jpeg, "jpg".to_string())
+            (ImageFormat::WebP, "webp".to_string())
         );
         assert_eq!(
             parse_format("original", Path::new("a.webp")),
-            (ImageFormat::Png, "png".to_string())
+            (ImageFormat::WebP, "webp".to_string())
         );
         assert_eq!(
             parse_format("original", Path::new("a.gif")),
@@ -1019,6 +1047,81 @@ mod tests {
             parse_format("jpeg", Path::new("a.png")),
             (ImageFormat::Jpeg, "jpg".to_string())
         );
+    }
+
+    #[test]
+    fn webp_encoding_uses_quality_and_preserves_alpha() {
+        // A detailed alpha image: lower quality should be smaller, and the
+        // lossy encoder must keep transparency intact.
+        let img = DynamicImage::ImageRgba8(image::ImageBuffer::from_fn(
+            64,
+            64,
+            |x, y| {
+                let alpha = if x < 32 { 0 } else { 255 };
+                let r = ((x * 37 + y * 17) % 256) as u8;
+                let g = ((x * 11 + y * 53) % 256) as u8;
+                let b = ((x * 71 + y * 29) % 256) as u8;
+                image::Rgba([r, g, b, alpha])
+            },
+        ));
+        let low = encode_image(&img, ImageFormat::WebP, 20).unwrap();
+        let high = encode_image(&img, ImageFormat::WebP, 95).unwrap();
+        assert!(low.starts_with(b"RIFF") && &low[8..12] == b"WEBP");
+        assert_ne!(low, high, "quality setting must affect WebP output");
+        assert!(
+            low.len() < high.len(),
+            "lower quality should be smaller: low={} high={}",
+            low.len(),
+            high.len()
+        );
+        let decoded = image::load_from_memory_with_format(&high, ImageFormat::WebP)
+            .unwrap()
+            .to_rgba8();
+        assert_eq!(decoded.dimensions(), (64, 64));
+        assert_eq!(decoded.get_pixel(0, 0)[3], 0);
+        assert_eq!(decoded.get_pixel(32, 0)[3], 255);
+    }
+
+    #[test]
+    fn webp_output_uses_webp_extension_and_preserves_alpha() {
+        let root = std::env::temp_dir().join(format!("bytesize-test-webp-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        let input = root.join("tile.png");
+        let src = DynamicImage::ImageRgba8(image::ImageBuffer::from_fn(
+            16,
+            16,
+            |x, _| {
+                let alpha = if x < 8 { 0 } else { 255 };
+                image::Rgba([200, 40, 90, alpha])
+            },
+        ));
+        src.save(&input).unwrap();
+        let jobs = build_jobs(
+            &[input],
+            8,
+            8,
+            "fit",
+            false,
+            "webp",
+            &Some(root.to_string_lossy().into_owned()),
+        );
+        assert_eq!(jobs.len(), 1);
+        assert!(
+            norm_key(&jobs[0].output).ends_with("tile-8x8.webp"),
+            "got {}",
+            jobs[0].output.display()
+        );
+        let (_, _, nw, nh, _, _) =
+            process_inner(&jobs[0], 8, 8, "fit", 80, false).unwrap();
+        assert_eq!((nw, nh), (8, 8));
+        let bytes = fs::read(&jobs[0].output).unwrap();
+        assert!(bytes.starts_with(b"RIFF") && &bytes[8..12] == b"WEBP");
+        let decoded = image::open(&jobs[0].output).unwrap().to_rgba8();
+        assert_eq!(decoded.dimensions(), (8, 8));
+        assert_eq!(decoded.get_pixel(0, 0)[3], 0);
+        assert_eq!(decoded.get_pixel(7, 7)[3], 255);
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

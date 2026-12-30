@@ -33,7 +33,7 @@ The workspace centers on a large preview canvas with the queue in a filmstrip be
 - **Reposition the crop** — in Crop mode, drag the image in the preview to choose which part stays in frame. Each image keeps its own crop position; double-click the preview or use **Center crop** to snap back to the center.
 - **Preview before you export** - queue rows show real thumbnails, and the preview pane above the queue shows the exact output - cropping, padding, and final dimensions - for the selected image, updating live as you change mode or target. The target size boxes stay fixed for the whole batch; the selected image's actual output dimensions appear above the preview and in its queue row. Expand fills the window area for a closer look.
 - **Prevent upscaling** — on by default, Never enlarge never scales image pixels up. Fit keeps small images at their original size; Crop still trims to the target aspect ratio at the largest size that needs no upscaling, so some images finish below the target; Pad keeps the image at its original size on the target-size canvas. Any image kept below the target is flagged in the preview, queue, and settings.
-- **Format and quality control** — keep each file's original format or export the batch as JPEG or PNG. The quality slider (10–100) applies to JPEG output.
+- **Format and quality control** — keep each file's original format or export the batch as JPEG, PNG, or WebP. The quality slider (10–100) applies to JPEG and WebP output.
 - **Flexible output** — write copies to a `bytesize-output` folder next to each source, or send the whole batch to a custom folder.
 - **Clear results** — every row shows source dimensions, output dimensions, output path, status, and output size. Batch tiles summarize size before, after, and saved.
 - **Two built-in themes** — light is the default; switch to the dark theme with the sun/moon button in the bottom rail, directly above Keyboard shortcuts.
@@ -59,6 +59,6 @@ If two outputs in the same batch would share a name, the later one receives a nu
 - **Bounded parallelism** — work runs on a small worker pool sized to the batch: one worker if any image exceeds 12 MP, up to two above 4 MP, and up to four otherwise.
 - **Safe writes** — resized images are encoded in memory, written to a temporary file, and renamed into place.
 - **Safety limit** — images over 60 megapixels are rejected in v1 to keep memory use in check.
-- **Format support** — reads JPEG, PNG, WebP, GIF, and BMP; exports JPEG or PNG (GIF/BMP keep their format under Original, WebP photos export as PNG, and animated GIFs export as a still first frame).
+- **Format support** — reads JPEG, PNG, WebP, GIF, and BMP; exports JPEG, PNG, or WebP (GIF/BMP keep their format under Original, and animated GIFs export as a still first frame).
 
 
