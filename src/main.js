@@ -481,8 +481,9 @@ function presetOptionsHTML(custom = []) {
 }
 
 /* Pixel Pop + Comet Glide, shared by the output chips and the mode switch:
-   a pill glides to the new selection (timing scales with distance), stretches
-   slightly with its speed, then lands with a soft pop and a pulse ring. */
+   a pill glides to the new selection (timing scales with distance). The mode
+   switch adds a slight stretch, soft pop, and pulse ring on landing; the
+   output chips keep the glide only. */
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const PX_EASE = "cubic-bezier(0.16, 1, 0.3, 1)";
 const pixelMoveMs = (dist) => Math.min(560, 300 + 110 * Math.max(0, dist - 1));
@@ -532,7 +533,7 @@ function shrinkBtn(btn) {
 }
 
 function decoratePixelFx() {
-  els.app.querySelectorAll(".fchip, #modeSeg button[data-mode]").forEach((btn) => {
+  els.app.querySelectorAll("#modeSeg button[data-mode]").forEach((btn) => {
     if (btn.querySelector(".pop-ring")) return;
     const ring = document.createElement("span");
     ring.className = "pop-ring";
@@ -600,11 +601,8 @@ function animateFormatPixelComet(prevBtn, nextBtn) {
   const dist = Math.abs(nextIdx - prevIdx);
   const moveMs = pixelMoveMs(dist);
   track.style.setProperty("--move", `${moveMs}ms`);
+  // Output chips keep the glide only — no pop, ring, or shrink on landing.
   layoutFormatPill(false);
-  pillBodyPop(track.querySelector(".pill-body"), dist, moveMs, nextIdx > prevIdx);
-  shrinkBtn(prevBtn);
-  cancelBtnFx(nextBtn);
-  landingBurst(nextBtn, moveMs * 0.8);
 }
 
 /* Mode switch: the existing sliding indicator gets the same treatment. */
