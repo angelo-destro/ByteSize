@@ -994,12 +994,23 @@ html[data-theme="light"] .rail-btn .glyph-moon {
 }
 
 .film .qi[data-status="error"] .qi-chip {
-  color: var(--danger) !important;
+  color: #ff9285 !important;
 }
 
 .film .qi[data-stale="1"] .qi-chip,
 .film .qi[data-limit="1"] .qi-chip {
-  color: var(--warn) !important;
+  color: #ffc86b !important;
+}
+
+.film .qi[data-current="1"][data-status="error"] .qi-chip {
+  background: rgba(8, 14, 12, 0.86);
+  color: #ff9285 !important;
+}
+
+.film .qi[data-current="1"][data-stale="1"] .qi-chip,
+.film .qi[data-current="1"][data-limit="1"] .qi-chip {
+  background: rgba(8, 14, 12, 0.86);
+  color: #ffc86b !important;
 }
 
 .film .qi-acts {
