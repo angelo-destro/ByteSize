@@ -10,6 +10,12 @@ use std::path::{Path, PathBuf};
 /// decompression bombs and absurd files. 60MP is far above a 4K photo (~8MP).
 const MAX_PIXELS: u64 = 60_000_000;
 const MAX_MEGAPIXELS: u64 = MAX_PIXELS / 1_000_000;
+/// Reject absurdly large source files before any decoder reads them:
+/// the JPEG decoder loads the whole stream before applying limits.
+const MAX_FILE_BYTES: u64 = 512 * 1024 * 1024;
+/// Bounds for recursive folder walks (cycle/depth/count safety).
+const MAX_WALK_DEPTH: u32 = 64;
+const MAX_EXPANDED_ENTRIES: usize = 100_000;
 
 #[derive(Serialize)]
 struct InspectResult {
@@ -46,8 +52,28 @@ fn is_image_path(path: &Path) -> bool {
     }
 }
 
-fn collect_recursive(path: &Path, out: &mut Vec<PathBuf>, images_only: bool) {
+fn collect_recursive(
+    path: &Path,
+    out: &mut Vec<PathBuf>,
+    images_only: bool,
+    visited: &mut HashSet<PathBuf>,
+    depth: u32,
+    is_root: bool,
+) {
+    if out.len() >= MAX_EXPANDED_ENTRIES || depth > MAX_WALK_DEPTH {
+        return;
+    }
+    // Never descend into symlinked directories below the dropped root: a
+    // symlink/junction cycle would otherwise loop (or wander outside the
+    // folder the user chose) forever. Symlinked image *files* still count.
+    let is_link = path
+        .symlink_metadata()
+        .map(|m| m.file_type().is_symlink())
+        .unwrap_or(false);
     if path.is_dir() {
+        if is_link && !is_root {
+            return;
+        }
         // Never descend into generated output folders: re-adding a parent folder
         // must not re-queue its old resized copies.
         if path
@@ -57,13 +83,21 @@ fn collect_recursive(path: &Path, out: &mut Vec<PathBuf>, images_only: bool) {
         {
             return;
         }
+        // Cycle guard for hard linked/cross-linked real directories.
+        let canonical = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+        if !visited.insert(canonical) {
+            return;
+        }
         let mut entries: Vec<PathBuf> = match fs::read_dir(path) {
             Ok(rd) => rd.filter_map(|e| e.ok().map(|e| e.path())).collect(),
             Err(_) => Vec::new(),
         };
         entries.sort();
         for entry in entries {
-            collect_recursive(&entry, out, true);
+            if out.len() >= MAX_EXPANDED_ENTRIES {
+                return;
+            }
+            collect_recursive(&entry, out, true, visited, depth + 1, false);
         }
     } else if path.is_file() && (!images_only || is_image_path(path)) {
         out.push(path.to_path_buf());
@@ -74,19 +108,46 @@ fn collect_recursive(path: &Path, out: &mut Vec<PathBuf>, images_only: bool) {
 /// Directories are walked recursively (images only); single files pass through.
 fn expand_paths(paths: &[String]) -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = Vec::new();
+    let mut visited: HashSet<PathBuf> = HashSet::new();
     for p in paths {
-        collect_recursive(Path::new(p), &mut out, false);
+        collect_recursive(Path::new(p), &mut out, false, &mut visited, 0, true);
     }
     let mut seen = HashSet::new();
     out.retain(|p| seen.insert(p.clone()));
     out
 }
 
+/// Bound total file size before any decoder opens it: some decoders (JPEG)
+/// read the whole stream before applying their own limits.
+fn check_file_size(path: &Path) -> Result<(), String> {
+    let len = fs::metadata(path)
+        .map(|m| m.len())
+        .map_err(|e| e.to_string())?;
+    if len > MAX_FILE_BYTES {
+        return Err(format!(
+            "File is over the {} MiB safety limit",
+            MAX_FILE_BYTES / 1024 / 1024
+        ));
+    }
+    Ok(())
+}
+
+fn limits_with_alloc(max_alloc: u64) -> image::Limits {
+    let mut limits = image::Limits::default();
+    limits.max_alloc = Some(max_alloc);
+    limits
+}
+
 fn probe_dimensions(path: &Path) -> Result<(u32, u32), String> {
-    let reader = ImageReader::open(path).map_err(|e| e.to_string())?;
-    let reader = reader
+    check_file_size(path)?;
+    let mut reader = ImageReader::open(path).map_err(|e| e.to_string())?;
+    let mut reader = reader
         .with_guessed_format()
         .map_err(|e| e.to_string())?;
+    // Tight budget for the header probe: ancillary chunks (PNG iCCP/text,
+    // EXIF) are parsed during decoder construction, before dimensions are
+    // compared with MAX_PIXELS.
+    reader.limits(limits_with_alloc(16 * 1024 * 1024));
     let mut decoder = reader
         .into_decoder()
         .map_err(|e| format!("Not a readable image ({e})"))?;
@@ -121,9 +182,18 @@ fn is_animated_gif(path: &Path) -> bool {
     let Ok(file) = fs::File::open(path) else {
         return false;
     };
-    let Ok(decoder) = image::codecs::gif::GifDecoder::new(std::io::BufReader::new(file)) else {
+    let Ok(mut decoder) = image::codecs::gif::GifDecoder::new(std::io::BufReader::new(file))
+    else {
         return false;
     };
+    // GifDecoder::new uses no_limits(); cap allocations at the pixel ceiling
+    // (x4 for RGBA) so a huge frame descriptor cannot force a giant buffer.
+    if decoder
+        .set_limits(limits_with_alloc(MAX_PIXELS * 4))
+        .is_err()
+    {
+        return false;
+    }
     let mut frames = image::AnimationDecoder::into_frames(decoder);
     frames.next().is_some() && frames.next().is_some()
 }
@@ -131,13 +201,29 @@ fn is_animated_gif(path: &Path) -> bool {
 /// Decode a file and apply its EXIF orientation, so phone photos come out
 /// upright instead of sideways.
 fn decode_oriented(path: &Path) -> Result<DynamicImage, String> {
-    let reader = ImageReader::open(path).map_err(|e| format!("Cannot open file: {e}"))?;
-    let reader = reader
+    check_file_size(path).map_err(|e| format!("Cannot read file: {e}"))?;
+    let mut reader = ImageReader::open(path).map_err(|e| format!("Cannot open file: {e}"))?;
+    let mut reader = reader
         .with_guessed_format()
         .map_err(|e| format!("Cannot read file: {e}"))?;
+    // PNG gets its own small ancillary pool (its 64MiB default); other formats
+    // may legitimately allocate up to the 60MP pixel ceiling (x4 RGBA).
+    let decode_alloc = if reader.format() == Some(ImageFormat::Png) {
+        64 * 1024 * 1024
+    } else {
+        MAX_PIXELS * 4
+    };
+    reader.limits(limits_with_alloc(decode_alloc));
     let mut decoder = reader
         .into_decoder()
         .map_err(|e| format!("Not a readable image ({e})"))?;
+    // Enforce the pixel ceiling on this decoder before it allocates.
+    let (w, h) = decoder.dimensions();
+    if (w as u64) * (h as u64) > MAX_PIXELS {
+        return Err(format!(
+            "Image is over the {MAX_MEGAPIXELS} megapixel safety limit for v1"
+        ));
+    }
     let orientation = decoder
         .orientation()
         .unwrap_or(image::metadata::Orientation::NoTransforms);
@@ -508,12 +594,15 @@ fn process_inner(
         .map_err(|e| format!("Cannot read file: {e}"))?;
 
     // Refuse over-limit images from the header alone, before decoding allocates.
-    if let Ok((pw, ph)) = probe_dimensions(&job.input) {
-        if (pw as u64) * (ph as u64) > MAX_PIXELS {
+    // Fail closed: an unprobeable file is not decoded either.
+    match probe_dimensions(&job.input) {
+        Ok((pw, ph)) if (pw as u64) * (ph as u64) > MAX_PIXELS => {
             return Err(format!(
                 "Image is over the {MAX_MEGAPIXELS} megapixel safety limit for v1"
             ));
         }
+        Ok(_) => {}
+        Err(e) => return Err(e),
     }
 
     let img = decode_oriented(&job.input)?;
@@ -587,14 +676,68 @@ fn process_inner(
     let output_bytes = bytes.len() as u64;
 
     if let Some(parent) = job.output.parent() {
+        // Refuse a symlinked output directory (e.g. a swapped bytesize-output
+        // junction): writes would land outside the folder the user chose.
+        if let Ok(md) = fs::symlink_metadata(parent) {
+            if md.file_type().is_symlink() {
+                return Err(
+                    "Output folder is a symbolic link; refusing to write through it".to_string(),
+                );
+            }
+        }
         fs::create_dir_all(parent).map_err(|e| format!("Cannot create output folder: {e}"))?;
+        if let Ok(md) = fs::symlink_metadata(parent) {
+            if md.file_type().is_symlink() {
+                return Err(
+                    "Output folder is a symbolic link; refusing to write through it".to_string(),
+                );
+            }
+        }
     }
-    // Unique temp name per job: parallel workers writing same-stem outputs
-    // (`photo.jpg` and `photo.png` both -> `photo-100x100`) must not share a temp file.
+    // Unpredictable temp name per job, created exclusively: parallel workers
+    // writing same-stem outputs must not share a temp file, and a pre-planted
+    // symlink at the temp path must never be followed.
     static TEMP_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let seq = TEMP_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let temp = job.output.with_extension(format!("tmp{}-{seq}", std::process::id()));
-    fs::write(&temp, &bytes).map_err(|e| format!("Cannot write output: {e}"))?;
+    let write_temp = |seq: u64| -> Result<PathBuf, String> {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos() as u64)
+            .unwrap_or(0);
+        let temp = job
+            .output
+            .with_extension(format!("tmp{}-{seq}-{nanos:x}", std::process::id()));
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temp)
+            .map_err(|e| format!("Cannot write output: {e}"))?;
+        use std::io::Write;
+        file.write_all(&bytes)
+            .map_err(|e| format!("Cannot write output: {e}"))?;
+        Ok(temp)
+    };
+    let mut temp: Option<PathBuf> = None;
+    let mut last_err = String::new();
+    for _ in 0..8 {
+        let seq = TEMP_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        match write_temp(seq) {
+            Ok(p) => {
+                temp = Some(p);
+                break;
+            }
+            Err(e) => last_err = e,
+        }
+    }
+    let temp = match temp {
+        Some(t) => t,
+        None => return Err(last_err),
+    };
+    // Never replace an existing destination (it may have appeared, or been
+    // swapped in, since build_jobs named this job).
+    if fs::symlink_metadata(&job.output).is_ok() {
+        let _ = fs::remove_file(&temp);
+        return Err("Output file already exists; refusing to overwrite it".to_string());
+    }
     fs::rename(&temp, &job.output).map_err(|e| {
         let _ = fs::remove_file(&temp);
         format!("Cannot save output: {e}")
@@ -671,10 +814,10 @@ async fn thumbnail(path: String) -> Option<String> {
 
 fn thumbnail_inner(path: &str) -> Option<String> {
     // Refuse over-limit images from the header alone, before decoding allocates.
-    if let Ok((w, h)) = probe_dimensions(Path::new(path)) {
-        if (w as u64) * (h as u64) > MAX_PIXELS {
-            return None;
-        }
+    match probe_dimensions(Path::new(path)) {
+        Ok((w, h)) if (w as u64) * (h as u64) > MAX_PIXELS => return None,
+        Ok(_) => {}
+        Err(_) => return None,
     }
     let img = decode_oriented(Path::new(path)).ok()?;
     if (img.width() as u64) * (img.height() as u64) > MAX_PIXELS {
@@ -767,23 +910,41 @@ struct UpdateInfo {
 const UPDATES_URL: &str =
     "https://github.com/angelo-destro/ByteSize/releases/latest/download/latest.json";
 
+/// First 10 bytes of a date string, stopping early when byte 10 would cut a
+/// multibyte character instead of panicking on a peer-supplied value.
+fn extract_date_prefix(s: &str) -> String {
+    s.get(..10).unwrap_or(s).to_string()
+}
+
 /// Fetch pub_date from the published latest.json, if reachable.
 /// The updater's own check discards this when no newer version exists, but
 /// the dialog still wants to show when the current release came out.
+/// The body is capped (1 MiB, far above a real latest.json) with a short
+/// timeout so a hostile or broken endpoint cannot exhaust memory or hang.
 async fn fetch_latest_release_date() -> Option<String> {
-    let Ok(resp) = reqwest::get(UPDATES_URL).await else {
-        return None;
-    };
-    let Ok(v) = resp.json::<serde_json::Value>().await else {
-        return None;
-    };
-    v.get("pub_date").and_then(|x| x.as_str()).map(|s| {
-        if s.len() >= 10 {
-            s[..10].to_string()
-        } else {
-            s.to_string()
+    const MAX_BODY: usize = 1_048_576;
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(10))
+        .build()
+        .ok()?;
+    let mut resp = client.get(UPDATES_URL).send().await.ok()?;
+    let mut buf: Vec<u8> = Vec::new();
+    loop {
+        match resp.chunk().await {
+            Ok(Some(chunk)) => {
+                if buf.len() + chunk.len() > MAX_BODY {
+                    return None;
+                }
+                buf.extend_from_slice(&chunk);
+            }
+            Ok(None) => break,
+            Err(_) => return None,
         }
-    })
+    }
+    let v: serde_json::Value = serde_json::from_slice(&buf).ok()?;
+    v.get("pub_date")
+        .and_then(|x| x.as_str())
+        .map(extract_date_prefix)
 }
 
 #[tauri::command]
@@ -792,14 +953,9 @@ async fn check_update(app: tauri::AppHandle) -> Result<UpdateInfo, String> {
     match fetch_update(&app).await? {
         Some(update) => {
             let fetched_date = fetch_latest_release_date().await;
-            let from_update = update.date.map(|d| {
-                let s = d.to_string();
-                if s.len() >= 10 {
-                    s[..10].to_string()
-                } else {
-                    s
-                }
-            });
+            let from_update = update
+                .date
+                .map(|d| extract_date_prefix(&d.to_string()));
             Ok(UpdateInfo {
                 current_version: current,
                 latest_version: update.version.clone(),

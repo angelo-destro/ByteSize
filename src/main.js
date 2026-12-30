@@ -1152,6 +1152,10 @@ function enqueueThumb(item) {
   pumpThumbs();
 }
 
+// Hard cap on queued items: thumbnails are retained per item and the queue
+// re-renders as they arrive, so an unbounded folder could exhaust memory.
+const MAX_QUEUE_ITEMS = 5000;
+
 async function addPaths(paths) {
   const raw = Array.isArray(paths) ? paths : [paths];
   const clean = [];
@@ -1188,6 +1192,12 @@ async function addPaths(paths) {
     return;
   }
   if (!Array.isArray(inspected)) inspected = [];
+  let overCap = 0;
+  if (state.items.length + inspected.length > MAX_QUEUE_ITEMS) {
+    const room = Math.max(0, MAX_QUEUE_ITEMS - state.items.length);
+    overCap = inspected.length - room;
+    inspected = inspected.slice(0, room);
+  }
 
   const seen = new Set(state.items.map((it) => it.path));
   let added = 0;
@@ -1239,12 +1249,16 @@ async function addPaths(paths) {
   if (added) {
     const bits = [`Added ${added} image${added === 1 ? "" : "s"}`];
     if (skipped) bits.push(`${skipped} duplicate${skipped === 1 ? "" : "s"} skipped`);
+    if (overCap) bits.push(`${overCap} over the ${MAX_QUEUE_ITEMS} image limit skipped`);
     if (failed) bits.push(`${failed} unreadable`);
     message = bits.join(" · ");
     tone = failed ? "err" : "ok";
   } else if (failed) {
     message = `${failed} file${failed === 1 ? "" : "s"} could not be read as images`;
     tone = "err";
+  } else if (overCap) {
+    message = `Queue is full (${MAX_QUEUE_ITEMS} images max); ${overCap} skipped`;
+    tone = "info";
   } else if (skipped) {
     message = "Those images are already in the queue";
     tone = "info";

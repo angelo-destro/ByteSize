@@ -8,6 +8,7 @@
   "scripts": {
     "tauri": "tauri",
     "dev": "tauri dev",
+    "prebuild": "node scripts/check-src-files.mjs",
     "build": "tauri build",
     "test": "node --check src/main.js && cargo test --manifest-path src-tauri/Cargo.toml"
   },

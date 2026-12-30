@@ -33,3 +33,14 @@ designs/
 # Updater signing keys (never commit — losing them breaks future updates)
 *.key
 *.key.pub
+
+# Other secret-bearing files (never commit; also keeps bulk staging safe)
+.env
+.env.*
+*.pem
+*.p12
+*.pfx
+*credential*
+*secret*
+*password*
+*token*
