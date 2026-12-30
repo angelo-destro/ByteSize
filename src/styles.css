@@ -355,11 +355,72 @@ body {
   text-overflow: ellipsis;
 }
 
+.ch-limit {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  align-self: flex-start;
+  max-width: 100%;
+  margin-top: 2px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 200, 107, 0.32);
+  background: rgba(255, 200, 107, 0.1);
+  color: var(--warn);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: normal;
+}
+
+.ch-limit[hidden] {
+  display: none;
+}
+
+.ch-limit .ic {
+  flex: none;
+}
+
 .ch-tools {
   display: flex;
   align-items: center;
   gap: 7px;
   flex: none;
+}
+
+.center-crop {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  transition: background 0.18s, color 0.18s;
+}
+
+.center-crop[hidden] {
+  display: none;
+}
+
+.center-crop .ic {
+  flex: none;
+}
+
+.center-crop:hover:not(:disabled) {
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.center-crop:disabled {
+  opacity: 0.42;
+  cursor: default;
 }
 
 .zoom-seg {
@@ -433,10 +494,92 @@ body {
   object-fit: cover;
 }
 
+.canvas-slot .pv-frame[data-mode="fill"][data-pan="1"] {
+  cursor: grab;
+}
+
+.canvas-slot .pv-frame[data-mode="fill"][data-pan="1"].is-panning {
+  cursor: grabbing;
+}
+
+.canvas-slot .pv-frame .pv-guides {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.14s;
+}
+
+.canvas-slot .pv-frame .pv-guides span {
+  position: absolute;
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.22);
+}
+
+.canvas-slot .pv-frame .pv-guides span:first-child {
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+}
+
+.canvas-slot .pv-frame .pv-guides span:last-child {
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+}
+
+.canvas-slot .pv-wrap.is-panning .pv-guides {
+  opacity: 1;
+}
+
+.canvas-slot .pv-pan-hint {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: calc(100% - 20px);
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(6, 14, 12, 0.72);
+  color: #f0f7f3;
+  font-family: var(--font);
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  pointer-events: none;
+  transition: opacity 0.16s;
+}
+
+.canvas-slot .pv-pan-hint[hidden] {
+  display: none;
+}
+
+.canvas-slot .pv-pan-hint .ic {
+  flex: none;
+}
+
+.canvas-slot .pv-wrap.is-panning .pv-pan-hint {
+  opacity: 0;
+}
+
 .canvas-slot .pv-frame[data-mode="pad"] {
   background-color: var(--pv-bg);
   background-image: repeating-conic-gradient(var(--checker-a) 0% 25%, var(--checker-b) 0% 50%);
   background-size: 18px 18px;
+}
+
+.canvas-slot .pv-frame[data-mode="pad"] .pv-img {
+  object-fit: fill;
+  margin: auto;
 }
 
 .canvas-slot .pv-frame[data-mode="pad"][data-format="jpeg"] {
@@ -703,6 +846,35 @@ body {
 
 .film .qi[data-stale="1"] .qi-new {
   color: var(--warn);
+}
+
+.film .qi[data-limit="1"] {
+  border-color: rgba(255, 200, 107, 0.38);
+}
+
+.film .qi[data-limit="1"] .qi-new {
+  color: var(--warn);
+}
+
+.film .qi-limit {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  z-index: 2;
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 200, 107, 0.4);
+  background: rgba(5, 9, 11, 0.86);
+  color: #ffc86b;
+  pointer-events: none;
+}
+
+.film .qi-limit .ic {
+  width: 9px;
+  height: 9px;
 }
 
 .film .qi-chip {
@@ -1026,6 +1198,23 @@ body {
   background: rgba(255, 146, 133, 0.08);
 }
 
+.dims-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  margin-top: 1px;
+}
+
+.dims-hint {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 500;
+  color: var(--faint);
+  white-space: nowrap;
+}
+
 .dims {
   gap: 5px;
 }
@@ -1041,18 +1230,6 @@ body {
   font-weight: 700;
   letter-spacing: 0.08em;
   color: var(--faint);
-}
-
-.lock-btn {
-  width: 36px;
-  height: 36px;
-  border-radius: 9px;
-}
-
-.lock-btn.is-on {
-  color: var(--accent);
-  background: var(--accent-soft);
-  border-color: rgba(75, 227, 168, 0.36);
 }
 
 .side .seg {
@@ -1103,6 +1280,29 @@ body {
 
 .side input.sw:checked::after {
   transform: translateX(16px);
+}
+
+.limit-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 200, 107, 0.28);
+  background: rgba(255, 200, 107, 0.08);
+  color: var(--warn);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.limit-note[hidden] {
+  display: none;
+}
+
+.limit-note .ic {
+  flex: none;
+  margin-top: 1px;
 }
 
 .side .fchips {
@@ -2063,6 +2263,14 @@ html[data-theme="light"] .zoom-seg {
   background: rgba(24, 34, 41, 0.06);
 }
 
+html[data-theme="light"] .center-crop {
+  background: rgba(24, 34, 41, 0.06);
+}
+
+html[data-theme="light"] .center-crop:hover:not(:disabled) {
+  background: rgba(24, 34, 41, 0.11);
+}
+
 html[data-theme="light"] .zoom-seg button.is-active {
   background: #ffffff;
 }
@@ -2114,6 +2322,21 @@ html[data-theme="light"] .film .qi-chip {
   color: #5c6b76 !important;
 }
 
+html[data-theme="light"] .ch-limit,
+html[data-theme="light"] .limit-note {
+  border-color: rgba(185, 122, 18, 0.32);
+  background: rgba(185, 122, 18, 0.1);
+}
+
+html[data-theme="light"] .film .qi[data-limit="1"],
+html[data-theme="light"] .film .qi[data-current="1"][data-limit="1"] {
+  border-color: rgba(185, 122, 18, 0.45);
+}
+
+html[data-theme="light"] .film .qi[data-limit="1"] .qi-new {
+  color: var(--warn);
+}
+
 html[data-theme="light"] .telemetry .stat {
   background: rgba(255, 255, 255, 0.7);
 }
@@ -2150,7 +2373,6 @@ html[data-theme="light"] .preset-del {
   background: #ffffff;
 }
 
-html[data-theme="light"] .lock-btn.is-on,
 html[data-theme="light"] .side .fchip.is-active,
 html[data-theme="light"] .out-dir-pick:hover {
   border-color: rgba(13, 150, 104, 0.45);

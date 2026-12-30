@@ -1,7 +1,7 @@
 use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader};
 use rayon::prelude::*;
 use serde::Serialize;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
@@ -224,16 +224,66 @@ fn parse_format(requested: &str, source: &Path) -> (ImageFormat, String) {
     }
 }
 
+/// Normalized crop-window position: 0.0 is the left/top edge, 0.5 is centered,
+/// and 1.0 is the right/bottom edge. Only used by Crop mode.
+#[derive(Clone, Copy, Debug, serde::Deserialize)]
+#[serde(default)]
+struct CropPos {
+    x: f64,
+    y: f64,
+}
+
+impl Default for CropPos {
+    fn default() -> Self {
+        Self { x: 0.5, y: 0.5 }
+    }
+}
+
+impl CropPos {
+    fn clamped(self) -> Self {
+        let fix = |v: f64| {
+            if v.is_finite() {
+                v.clamp(0.0, 1.0)
+            } else {
+                0.5
+            }
+        };
+        Self {
+            x: fix(self.x),
+            y: fix(self.y),
+        }
+    }
+}
+
+/// Final output dimensions for one image, matching what process_inner produces.
+fn output_dims(
+    orig_w: u32,
+    orig_h: u32,
+    target_w: u32,
+    target_h: u32,
+    mode: &str,
+    dont_upscale: bool,
+) -> (u32, u32) {
+    match mode {
+        "fill" => crop_dims(orig_w, orig_h, target_w, target_h, dont_upscale),
+        "pad" => (target_w, target_h),
+        _ => compute_dims(orig_w, orig_h, target_w, target_h, dont_upscale),
+    }
+}
+
 struct Job {
     input: PathBuf,
     output: PathBuf,
     format: ImageFormat,
+    crop: CropPos,
 }
 
 fn build_jobs(
     paths: &[PathBuf],
     target_width: u32,
     target_height: u32,
+    mode: &str,
+    dont_upscale: bool,
     output_format: &str,
     output_dir: &Option<String>,
 ) -> Vec<Job> {
@@ -260,13 +310,21 @@ fn build_jobs(
             .file_stem()
             .map(|s| s.to_string_lossy().into_owned())
             .unwrap_or_else(|| "image".to_string());
-        let mut candidate = out_dir.join(format!("{stem}-{target_width}x{target_height}.{ext}"));
+        // Name outputs after their actual dimensions, not the requested box:
+        // Fit (and Crop with Never enlarge) can produce something smaller.
+        let (out_w, out_h) = probe_dimensions(input)
+            .map(|(ow, oh)| {
+                output_dims(ow, oh, target_width, target_height, mode, dont_upscale)
+            })
+            .unwrap_or((target_width, target_height));
+        let base_name = format!("{stem}-{out_w}x{out_h}");
+        let mut candidate = out_dir.join(format!("{base_name}.{ext}"));
         let mut n = 2;
         while used.contains(&norm_key(&candidate))
             || input_keys.contains(&norm_key(&candidate))
             || candidate.exists()
         {
-            candidate = out_dir.join(format!("{stem}-{target_width}x{target_height} ({n}).{ext}"));
+            candidate = out_dir.join(format!("{base_name} ({n}).{ext}"));
             n += 1;
         }
         used.insert(norm_key(&candidate));
@@ -274,6 +332,7 @@ fn build_jobs(
             input: input.clone(),
             output: candidate,
             format,
+            crop: CropPos::default(),
         });
     }
     jobs
@@ -328,16 +387,51 @@ fn compute_dims(
     }
 }
 
-/// Scale-to-cover dimensions: the larger of the two axis scales, rounded
-/// up so both output dimensions are at least the target box.
-fn cover_dims(orig_w: u32, orig_h: u32, target_w: u32, target_h: u32) -> (u32, u32) {
-    if (target_w as u64) * (orig_h as u64) >= (target_h as u64) * (orig_w as u64) {
-        let new_h = ((orig_h as u64) * (target_w as u64)).div_ceil(orig_w as u64).max(1) as u32;
-        (target_w, new_h)
+/// Largest centered source crop matching the target box's aspect ratio.
+/// Returns (crop_w, crop_h) within the original bounds.
+fn aspect_crop_dims(orig_w: u32, orig_h: u32, target_w: u32, target_h: u32) -> (u32, u32) {
+    if (orig_w as u64) * (target_h as u64) >= (orig_h as u64) * (target_w as u64) {
+        // Source is as wide as (or wider than) the target: use full height.
+        let cw = ((orig_h as u64) * (target_w as u64) + (target_h as u64) / 2) / (target_h as u64);
+        (cw.clamp(1, orig_w as u64) as u32, orig_h)
     } else {
-        let new_w = ((orig_w as u64) * (target_h as u64)).div_ceil(orig_h as u64).max(1) as u32;
-        (new_w, target_h)
+        // Source is narrower than the target: use full width.
+        let ch = ((orig_w as u64) * (target_h as u64) + (target_w as u64) / 2) / (target_w as u64);
+        (orig_w, ch.clamp(1, orig_h as u64) as u32)
     }
+}
+
+/// Crop output dimensions: exactly the target box when upscaling is allowed;
+/// with dont_upscale, the largest target-aspect crop that fits without enlargement.
+fn crop_dims(
+    orig_w: u32,
+    orig_h: u32,
+    target_w: u32,
+    target_h: u32,
+    dont_upscale: bool,
+) -> (u32, u32) {
+    if !dont_upscale {
+        return (target_w, target_h);
+    }
+    let (cw, ch) = aspect_crop_dims(orig_w, orig_h, target_w, target_h);
+    (cw.min(target_w), ch.min(target_h))
+}
+
+/// Top-left pixel of the crop window inside the source for a normalized
+/// position, clamped so the window always stays fully inside the source.
+fn crop_origin(
+    orig_w: u32,
+    orig_h: u32,
+    crop_w: u32,
+    crop_h: u32,
+    pos: CropPos,
+) -> (u32, u32) {
+    let pos = pos.clamped();
+    let max_x = orig_w.saturating_sub(crop_w);
+    let max_y = orig_h.saturating_sub(crop_h);
+    let x = ((max_x as f64) * pos.x).round() as u32;
+    let y = ((max_y as f64) * pos.y).round() as u32;
+    (x.min(max_x), y.min(max_y))
 }
 
 /// Composite onto white so transparent pixels turn white (not black) when a
@@ -405,17 +499,20 @@ fn process_inner(
 
     let (resized, new_w, new_h) = match mode {
         "fill" => {
-            // Scale to cover the box, then center-crop the overflow. With
-            // dont_upscale, an image already inside the box keeps its size.
-            if dont_upscale && orig_w <= target_w && orig_h <= target_h {
-                (img, orig_w, orig_h)
+            // Crop the source to the target aspect ratio using this image's
+            // saved position, then scale to the output size. With dont_upscale,
+            // the output is clamped to the largest crop that fits without
+            // enlarging any pixels.
+            let (crop_w, crop_h) = aspect_crop_dims(orig_w, orig_h, target_w, target_h);
+            let (out_w, out_h) = crop_dims(orig_w, orig_h, target_w, target_h, dont_upscale);
+            let (x, y) = crop_origin(orig_w, orig_h, crop_w, crop_h, job.crop);
+            let cropped = img.crop_imm(x, y, crop_w, crop_h);
+            let resized = if crop_w == out_w && crop_h == out_h {
+                cropped
             } else {
-                let (cov_w, cov_h) = cover_dims(orig_w, orig_h, target_w, target_h);
-                let scaled = img.resize_exact(cov_w, cov_h, image::imageops::FilterType::Lanczos3);
-                let x = (cov_w - target_w) / 2;
-                let y = (cov_h - target_h) / 2;
-                (scaled.crop_imm(x, y, target_w, target_h), target_w, target_h)
-            }
+                cropped.resize_exact(out_w, out_h, image::imageops::FilterType::Lanczos3)
+            };
+            (resized, out_w, out_h)
         }
         "pad" => {
             // Fit inside the box, then center on an exact-size canvas:
@@ -429,13 +526,19 @@ fn process_inner(
             let x = (target_w - fit_w) / 2;
             let y = (target_h - fit_h) / 2;
             if job.format == ImageFormat::Jpeg {
-                let mut canvas =
-                    image::ImageBuffer::from_pixel(target_w, target_h, image::Rgb([255u8, 255, 255]));
+                let mut canvas = image::ImageBuffer::from_pixel(
+                    target_w,
+                    target_h,
+                    image::Rgb([255u8, 255, 255]),
+                );
                 image::imageops::overlay(&mut canvas, &flatten_on_white(&fitted).to_rgb8(), x.into(), y.into());
                 (DynamicImage::ImageRgb8(canvas), target_w, target_h)
             } else {
-                let mut canvas =
-                    image::ImageBuffer::from_pixel(target_w, target_h, image::Rgba([0u8, 0, 0, 0]));
+                let mut canvas = image::ImageBuffer::from_pixel(
+                    target_w,
+                    target_h,
+                    image::Rgba([0u8, 0, 0, 0]),
+                );
                 image::imageops::overlay(&mut canvas, &fitted.to_rgba8(), x.into(), y.into());
                 (DynamicImage::ImageRgba8(canvas), target_w, target_h)
             }
@@ -563,16 +666,37 @@ async fn resize_batch(
     quality: u8,
     dont_upscale: bool,
     output_dir: Option<String>,
+    crop_positions: Option<HashMap<String, CropPos>>,
 ) -> Vec<ResizeResult> {
     let result = tauri::async_runtime::spawn_blocking(move || {
         let expanded = expand_paths(&paths);
-        let jobs = build_jobs(&expanded, target_width, target_height, &output_format, &output_dir);
+        let mut jobs = build_jobs(
+            &expanded,
+            target_width,
+            target_height,
+            &mode,
+            dont_upscale,
+            &output_format,
+            &output_dir,
+        );
+        let crops: HashMap<String, CropPos> = crop_positions
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(path, pos)| (norm_key(Path::new(&path)), pos.clamped()))
+            .collect();
+        for job in &mut jobs {
+            if let Some(&pos) = crops.get(&norm_key(&job.input)) {
+                job.crop = pos;
+            }
+        }
         let quality = quality.clamp(1, 100);
         let workers = worker_count(&jobs);
 
         let run_sequential = |jobs: &[Job]| -> Vec<ResizeResult> {
             jobs.iter()
-                .map(|job| process_one(job, target_width, target_height, &mode, quality, dont_upscale))
+                .map(|job| {
+                    process_one(job, target_width, target_height, &mode, quality, dont_upscale)
+                })
                 .collect()
         };
 
@@ -582,7 +706,9 @@ async fn resize_batch(
             match rayon::ThreadPoolBuilder::new().num_threads(workers).build() {
                 Ok(pool) => pool.install(|| {
                     jobs.par_iter()
-                        .map(|job| process_one(job, target_width, target_height, &mode, quality, dont_upscale))
+                        .map(|job| {
+                            process_one(job, target_width, target_height, &mode, quality, dont_upscale)
+                        })
                         .collect::<Vec<ResizeResult>>()
                 }),
                 Err(_) => run_sequential(&jobs),
@@ -697,18 +823,180 @@ pub fn run() {
 mod tests {
     use super::*;
     use image::metadata::Orientation;
+    use image::GenericImageView;
 
     #[test]
     fn fit_dims_cases() {
         assert_eq!(compute_dims(3840, 2160, 1200, 1200, true), (1200, 675));
         assert_eq!(compute_dims(320, 200, 1200, 1200, true), (320, 200));
         assert_eq!(compute_dims(320, 200, 1200, 1200, false), (1200, 750));
+        // Fit treats W x H as a bounding box: a 1920x1080 image inside a
+        // 300x600 target is width-limited and stops at 300x169.
+        assert_eq!(compute_dims(1920, 1080, 300, 600, true), (300, 169));
+        assert_eq!(compute_dims(1920, 1080, 300, 600, false), (300, 169));
+        assert_eq!(compute_dims(335, 597, 300, 600, false), (300, 535));
     }
 
     #[test]
-    fn cover_dims_cases() {
-        assert_eq!(cover_dims(3840, 2160, 600, 600), (1067, 600));
-        assert_eq!(cover_dims(335, 597, 600, 600), (600, 1070));
+    fn output_dims_across_modes() {
+        // Fit keeps the whole image inside the target box, preserving orientation.
+        assert_eq!(output_dims(335, 597, 1200, 800, "fit", true), (335, 597));
+        assert_eq!(output_dims(335, 597, 1200, 800, "fit", false), (449, 800));
+        assert_eq!(output_dims(1920, 1080, 300, 600, "fit", true), (300, 169));
+        assert_eq!(output_dims(1600, 900, 1200, 800, "fit", true), (1200, 675));
+        // Crop covers the box shape; with Never enlarge it may land below target.
+        assert_eq!(output_dims(1080, 1920, 300, 600, "fill", false), (300, 600));
+        assert_eq!(output_dims(1080, 1920, 1200, 800, "fill", true), (1080, 720));
+        // Pad always produces the exact target canvas.
+        assert_eq!(output_dims(1080, 1920, 300, 600, "pad", true), (300, 600));
+    }
+
+    #[test]
+    fn crop_dims_cases() {
+        // Never enlarge: exact target when the source is large enough,
+        // otherwise the largest target-aspect crop below the target.
+        assert_eq!(crop_dims(3848, 2160, 1200, 1200, true), (1200, 1200));
+        assert_eq!(crop_dims(1920, 1080, 1200, 1200, true), (1080, 1080));
+        assert_eq!(crop_dims(720, 500, 1200, 1200, true), (500, 500));
+        assert_eq!(crop_dims(250, 250, 1200, 1200, true), (250, 250));
+        assert_eq!(crop_dims(1450, 1080, 1200, 1200, true), (1080, 1080));
+        assert_eq!(crop_dims(1080, 1920, 1200, 1200, true), (1080, 1080));
+        // Allow enlargement: always the exact target box.
+        assert_eq!(crop_dims(720, 500, 1200, 1200, false), (1200, 1200));
+        // Non-square target (16:9 crop from 1450x1080 without upscaling).
+        assert_eq!(aspect_crop_dims(1450, 1080, 1600, 900), (1450, 816));
+        assert_eq!(crop_dims(1450, 1080, 1600, 900, true), (1450, 816));
+    }
+
+    #[test]
+    fn crop_and_pad_outputs_respect_never_enlarge() {
+        let root =
+            std::env::temp_dir().join(format!("bytesize-test-modes-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        let input = root.join("small.png");
+        let src = DynamicImage::ImageRgba8(image::ImageBuffer::from_pixel(
+            720,
+            500,
+            image::Rgba([10u8, 200, 30, 255]),
+        ));
+        src.save(&input).unwrap();
+
+        // Crop with Never enlarge: 720x500 -> centered 500x500 square, no upscaling.
+        let crop_out = root.join("crop.png");
+        let crop_job = Job {
+            input: input.clone(),
+            output: crop_out.clone(),
+            format: ImageFormat::Png,
+            crop: CropPos::default(),
+        };
+        let (ow, oh, nw, nh, _, _) =
+            process_inner(&crop_job, 1200, 1200, "fill", 85, true).unwrap();
+        assert_eq!((ow, oh), (720, 500));
+        assert_eq!((nw, nh), (500, 500));
+        assert_eq!(image::open(&crop_out).unwrap().dimensions(), (500, 500));
+
+        // Without the safeguard, Crop reaches the exact target box.
+        let crop_big = root.join("crop-big.png");
+        let crop_big_job = Job {
+            input: input.clone(),
+            output: crop_big.clone(),
+            format: ImageFormat::Png,
+            crop: CropPos::default(),
+        };
+        let (_, _, nw, nh, _, _) =
+            process_inner(&crop_big_job, 1200, 1200, "fill", 85, false).unwrap();
+        assert_eq!((nw, nh), (1200, 1200));
+        assert_eq!(image::open(&crop_big).unwrap().dimensions(), (1200, 1200));
+
+        // Pad with Never enlarge: target-size canvas, image drawn at original size.
+        let pad_out = root.join("pad.png");
+        let pad_job = Job {
+            input: input.clone(),
+            output: pad_out.clone(),
+            format: ImageFormat::Png,
+            crop: CropPos::default(),
+        };
+        let (_, _, nw, nh, _, _) =
+            process_inner(&pad_job, 1200, 1200, "pad", 85, true).unwrap();
+        assert_eq!((nw, nh), (1200, 1200));
+        let padded = image::open(&pad_out).unwrap().to_rgba8();
+        assert_eq!(padded.dimensions(), (1200, 1200));
+        // 720x500 content centered: x in 240..960, y in 350..850.
+        assert_eq!(padded.get_pixel(600, 600).0[3], 255);
+        assert_eq!(padded.get_pixel(240, 350).0[3], 255);
+        assert_eq!(padded.get_pixel(239, 350).0[3], 0);
+        assert_eq!(padded.get_pixel(10, 10).0[3], 0);
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn crop_origin_cases() {
+        assert_eq!(crop_origin(1920, 1080, 1080, 1080, CropPos::default()), (420, 0));
+        assert_eq!(
+            crop_origin(1920, 1080, 1080, 1080, CropPos { x: 0.0, y: 0.0 }),
+            (0, 0)
+        );
+        assert_eq!(
+            crop_origin(1920, 1080, 1080, 1080, CropPos { x: 1.0, y: 1.0 }),
+            (840, 0)
+        );
+        // Out-of-range and non-finite values clamp safely.
+        assert_eq!(
+            crop_origin(1920, 1080, 1080, 1080, CropPos { x: 4.0, y: -2.0 }),
+            (840, 0)
+        );
+        assert_eq!(
+            crop_origin(1920, 1080, 1080, 1080, CropPos { x: f64::NAN, y: f64::NAN }),
+            (420, 0)
+        );
+        assert_eq!(crop_origin(250, 250, 250, 250, CropPos { x: 1.0, y: 1.0 }), (0, 0));
+    }
+
+    #[test]
+    fn crop_uses_per_image_position() {
+        let root =
+            std::env::temp_dir().join(format!("bytesize-test-crop-pos-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        let input = root.join("halves.png");
+        // 4x2 source: left half red, right half blue.
+        let mut src = image::ImageBuffer::from_pixel(4, 2, image::Rgba([255u8, 0, 0, 255]));
+        for x in 2..4 {
+            for y in 0..2 {
+                src.put_pixel(x, y, image::Rgba([0u8, 0, 255, 255]));
+            }
+        }
+        DynamicImage::ImageRgba8(src).save(&input).unwrap();
+
+        // Crop 2x2 from the right edge -> entirely blue.
+        let right_out = root.join("right.png");
+        let right_job = Job {
+            input: input.clone(),
+            output: right_out.clone(),
+            format: ImageFormat::Png,
+            crop: CropPos { x: 1.0, y: 0.5 },
+        };
+        process_inner(&right_job, 2, 2, "fill", 85, true).unwrap();
+        let right = image::open(&right_out).unwrap().to_rgba8();
+        assert_eq!(right.dimensions(), (2, 2));
+        assert_eq!(right.get_pixel(0, 0).0, [0, 0, 255, 255]);
+        assert_eq!(right.get_pixel(1, 1).0, [0, 0, 255, 255]);
+
+        // Crop 2x2 from the left edge -> entirely red.
+        let left_out = root.join("left.png");
+        let left_job = Job {
+            input: input.clone(),
+            output: left_out.clone(),
+            format: ImageFormat::Png,
+            crop: CropPos { x: 0.0, y: 0.5 },
+        };
+        process_inner(&left_job, 2, 2, "fill", 85, true).unwrap();
+        let left = image::open(&left_out).unwrap().to_rgba8();
+        assert_eq!(left.get_pixel(0, 0).0, [255, 0, 0, 255]);
+
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
@@ -741,7 +1029,15 @@ mod tests {
             PathBuf::from("b/PHOTO.png"),
             PathBuf::from("out/photo-100x100.jpg"),
         ];
-        let jobs = build_jobs(&inputs, 100, 100, "original", &Some("out".to_string()));
+        let jobs = build_jobs(
+            &inputs,
+            100,
+            100,
+            "fit",
+            false,
+            "original",
+            &Some("out".to_string()),
+        );
         let keys: Vec<String> = jobs.iter().map(|j| norm_key(&j.output)).collect();
         let unique: HashSet<&String> = keys.iter().collect();
         assert_eq!(unique.len(), 3, "outputs must be distinct: {keys:?}");
@@ -755,6 +1051,95 @@ mod tests {
     }
 
     #[test]
+    fn output_names_use_actual_dimensions() {
+        let root =
+            std::env::temp_dir().join(format!("bytesize-test-names-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        let portrait = root.join("images.png");
+        DynamicImage::ImageRgb8(image::ImageBuffer::from_pixel(
+            335,
+            597,
+            image::Rgb([20u8, 80, 160]),
+        ))
+        .save(&portrait)
+        .unwrap();
+        let wide = root.join("wide.png");
+        DynamicImage::ImageRgb8(image::ImageBuffer::from_pixel(
+            2000,
+            1000,
+            image::Rgb([160u8, 80, 20]),
+        ))
+        .save(&wide)
+        .unwrap();
+        let inputs = vec![portrait.clone(), wide.clone()];
+        let out_dir = Some(root.to_string_lossy().into_owned());
+
+        // Crop 500x500 with Never enlarge: 335x597 -> 335x335, 2000x1000 -> 500x500.
+        let jobs = build_jobs(&inputs, 500, 500, "fill", true, "original", &out_dir);
+        assert!(
+            norm_key(&jobs[0].output).ends_with("images-335x335.png"),
+            "got {}",
+            jobs[0].output.display()
+        );
+        assert!(
+            norm_key(&jobs[1].output).ends_with("wide-500x500.png"),
+            "got {}",
+            jobs[1].output.display()
+        );
+
+        // Actual processed file matches both its name and the Never enlarge result.
+        let res = process_one(&jobs[0], 500, 500, "fill", 85, true);
+        assert!(res.error.is_none(), "unexpected error: {:?}", res.error);
+        let out_path = res.output.unwrap();
+        assert!(
+            norm_key(Path::new(&out_path)).ends_with("images-335x335.png"),
+            "got {out_path}"
+        );
+        assert_eq!(image::open(&out_path).unwrap().dimensions(), (335, 335));
+
+        // Allowing upscaling reaches the exact target, so the name uses 500x500.
+        let jobs = build_jobs(&inputs, 500, 500, "fill", false, "original", &out_dir);
+        assert!(norm_key(&jobs[0].output).ends_with("images-500x500.png"));
+        assert!(norm_key(&jobs[1].output).ends_with("wide-500x500.png"));
+
+        // Fit with Never enlarge: portrait stays 335x597, wide becomes 1200x600.
+        let jobs = build_jobs(&inputs, 1200, 1200, "fit", true, "original", &out_dir);
+        assert!(
+            norm_key(&jobs[0].output).ends_with("images-335x597.png"),
+            "got {}",
+            jobs[0].output.display()
+        );
+        assert!(
+            norm_key(&jobs[1].output).ends_with("wide-1200x600.png"),
+            "got {}",
+            jobs[1].output.display()
+        );
+
+        // Pad always produces the exact target canvas.
+        let jobs = build_jobs(&inputs, 500, 500, "pad", true, "original", &out_dir);
+        assert!(jobs
+            .iter()
+            .all(|j| norm_key(&j.output).ends_with("-500x500.png")));
+
+        // Mixed orientations in Fit: portrait stays whole inside the 1200x800
+        // box, landscape is width-limited, and each name matches its result.
+        let jobs = build_jobs(&inputs, 1200, 800, "fit", true, "original", &out_dir);
+        assert!(
+            norm_key(&jobs[0].output).ends_with("images-335x597.png"),
+            "got {}",
+            jobs[0].output.display()
+        );
+        assert!(
+            norm_key(&jobs[1].output).ends_with("wide-1200x600.png"),
+            "got {}",
+            jobs[1].output.display()
+        );
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn existing_output_on_disk_gets_suffix() {
         let root =
             std::env::temp_dir().join(format!("bytesize-test-exists-{}", std::process::id()));
@@ -765,6 +1150,8 @@ mod tests {
             &inputs,
             100,
             100,
+            "fit",
+            false,
             "original",
             &Some(root.to_string_lossy().into_owned()),
         );

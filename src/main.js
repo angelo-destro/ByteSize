@@ -16,7 +16,7 @@ const $ = (id) => document.getElementById(id);
 
 const MODES = [
   { id: "fit", label: "Fit image", short: "Fit", hint: "Scale inside the box, nothing cropped" },
-  { id: "fill", label: "Crop canvas", short: "Crop", hint: "Cover the box and trim the overflow" },
+  { id: "fill", label: "Crop canvas", short: "Crop", hint: "Crop to the box shape, trimming overflow" },
   { id: "pad", label: "Pad canvas", short: "Pad", hint: "Center on an exact-size canvas" },
 ];
 const MODE_ICON = { fit: "fit", fill: "crop", pad: "frame" };
@@ -53,9 +53,9 @@ const DEFAULT_SETTINGS = {
 };
 
 const PRESETS_KEY = "bytesize.designs.customPresets.v1";
-const LOCK_KEY = "bytesize.aspectLock";
 const THEME_KEY = "bytesize.theme";
 const MAX_CUSTOM_PRESETS = 24;
+const DEFAULT_CROP = Object.freeze({ x: 0.5, y: 0.5 });
 
 /* --------------------------------------------------------------- helpers --- */
 
@@ -108,6 +108,8 @@ const els = {
   winClose: $("winClose"),
   selName: $("selName"),
   selMeta: $("selMeta"),
+  selLimit: $("selLimit"),
+  selLimitText: $("selLimitText"),
   stageSlot: $("stageSlot"),
   stageEmpty: $("stageEmpty"),
   pvWrap: $("pvWrap"),
@@ -115,6 +117,8 @@ const els = {
   pvImg: $("pvImg"),
   pvBusy: $("pvBusy"),
   pvStale: $("pvStale"),
+  pvPanHint: $("pvPanHint"),
+  centerCrop: $("centerCrop"),
   pvLoading: $("pvLoading"),
   pvError: $("pvError"),
   pvErrorText: $("pvErrorText"),
@@ -130,15 +134,14 @@ const els = {
   statSavedLabel: $("statSavedLabel"),
   statSaved: $("statSaved"),
   statSavedSub: $("statSavedSub"),
-  lockState: $("lockState"),
   presetSelect: $("presetSelect"),
   deletePreset: $("deletePreset"),
-  aspectLock: $("aspectLock"),
-  lockIconUse: $("lockIconUse"),
   themeBtn: $("themeBtn"),
   targetWidth: $("targetWidth"),
   targetHeight: $("targetHeight"),
   noUpscale: $("noUpscale"),
+  limitNote: $("limitNote"),
+  limitNoteText: $("limitNoteText"),
   formatLabel: $("formatLabel"),
   qualityField: $("qualityField"),
   qualityRange: $("qualityRange"),
@@ -182,8 +185,6 @@ const state = {
   progress: { index: 0, total: 0 },
   status: { text: "", tone: "" },
   view: { selectedId: null, zoom: "fit" },
-  aspectLock: false,
-  lockedRatio: 1,
 };
 
 /* ------------------------------------------------------- custom presets --- */
@@ -221,16 +222,21 @@ function persistCustomPresets(list) {
 }
 
 state.customPresets = loadCustomPresets();
-try {
-  state.aspectLock = localStorage.getItem(LOCK_KEY) === "1";
-} catch (err) {}
-state.lockedRatio = state.aspectLock ? state.settings.width / state.settings.height : 1;
 
 /* ------------------------------------------------------------- settings --- */
 
-function signature() {
-  const s = state.settings;
-  return [s.mode, s.width, s.height, s.format, s.quality, s.noUpscale ? 1 : 0].join("|");
+function signature(item, s = state.settings, crop = null) {
+  const c = crop || cropOf(item);
+  return [
+    s.mode,
+    s.width,
+    s.height,
+    s.format,
+    s.quality,
+    s.noUpscale ? 1 : 0,
+    Math.round(clamp(c.x, 0, 1) * 10000),
+    Math.round(clamp(c.y, 0, 1) * 10000),
+  ].join("|");
 }
 
 function setSetting(key, value) {
@@ -238,31 +244,11 @@ function setSetting(key, value) {
   switch (key) {
     case "width":
     case "height": {
+      // Target boxes always edit the shared batch target, independent of the
+      // selected image. Per-image results are shown separately.
       let v = Math.round(Number(value));
       if (!Number.isFinite(v) || v < 1) return;
-      v = clamp(v, 1, 10000);
-      const fitItem = s.mode === "fit" ? selectedItem() : null;
-      if (fitItem && fitItem.width > 0 && fitItem.height > 0) {
-        // Fit boxes show the selected image's actual output, so a typed value
-        // is the desired output on that axis; size the box from the image
-        // ratio (ceil on the other axis keeps the typed axis binding).
-        if (key === "width") {
-          s.width = v;
-          s.height = clamp(Math.ceil((v * fitItem.height) / fitItem.width), 1, 10000);
-        } else {
-          s.height = v;
-          s.width = clamp(Math.ceil((v * fitItem.width) / fitItem.height), 1, 10000);
-        }
-        if (state.aspectLock) state.lockedRatio = s.width / s.height;
-      } else if (state.aspectLock) {
-        const other = key === "width" ? "height" : "width";
-        const ratio = state.lockedRatio || 1;
-        const ov = key === "width" ? Math.round(v / ratio) : Math.round(v * ratio);
-        s[key] = v;
-        s[other] = clamp(ov, 1, 10000);
-      } else {
-        s[key] = v;
-      }
+      s[key] = clamp(v, 1, 10000);
       break;
     }
     case "quality": {
@@ -285,25 +271,16 @@ function setSetting(key, value) {
   }
 }
 
-function toggleLock() {
-  state.aspectLock = !state.aspectLock;
-  if (state.aspectLock) state.lockedRatio = state.settings.width / state.settings.height;
-  try {
-    localStorage.setItem(LOCK_KEY, state.aspectLock ? "1" : "0");
-  } catch (err) {}
-}
-
 function resetSettings() {
   state.settings = { ...DEFAULT_SETTINGS };
-  if (state.aspectLock) state.lockedRatio = state.settings.width / state.settings.height;
   els.outputDir.value = "";
 }
 
 function applyPreset(preset) {
   if (!preset) return;
-  state.settings.width = clamp(preset.w, 1, 10000);
-  state.settings.height = clamp(preset.h, 1, 10000);
-  if (state.aspectLock) state.lockedRatio = state.settings.width / state.settings.height;
+  const s = state.settings;
+  s.width = clamp(preset.w, 1, 10000);
+  s.height = clamp(preset.h, 1, 10000);
 }
 
 function allPresets() {
@@ -364,16 +341,98 @@ function fitInside(ow, oh, bw, bh, noUpscale) {
   return { w: nw, h: bh };
 }
 
+function cropOf(item) {
+  const c = item && item.crop;
+  return {
+    x: c && Number.isFinite(c.x) ? clamp(c.x, 0, 1) : DEFAULT_CROP.x,
+    y: c && Number.isFinite(c.y) ? clamp(c.y, 0, 1) : DEFAULT_CROP.y,
+  };
+}
+
+function cropIsCentered(item) {
+  const c = cropOf(item);
+  return Math.abs(c.x - 0.5) < 0.0005 && Math.abs(c.y - 0.5) < 0.0005;
+}
+
+// Largest centered source crop matching the target box's aspect ratio.
+function aspectCropDims(ow, oh, bw, bh) {
+  if (ow * bh >= oh * bw) {
+    const cw = Math.min(ow, Math.max(1, Math.floor((oh * bw + Math.floor(bh / 2)) / bh)));
+    return { w: cw, h: oh };
+  }
+  const ch = Math.min(oh, Math.max(1, Math.floor((ow * bh + Math.floor(bw / 2)) / bw)));
+  return { w: ow, h: ch };
+}
+
+// Crop output: exact box when upscaling is allowed; otherwise the largest
+// target-aspect crop that fits without enlarging pixels.
+function cropDims(ow, oh, bw, bh, noUpscale) {
+  if (!noUpscale) return { w: bw, h: bh };
+  const crop = aspectCropDims(ow, oh, bw, bh);
+  return { w: Math.min(bw, crop.w), h: Math.min(bh, crop.h) };
+}
+
+// True when the source has pixels outside the target-aspect crop window.
+function cropHasOverflow(item, s) {
+  if (!item || !item.width || !item.height) return false;
+  const crop = aspectCropDims(item.width, item.height, s.width, s.height);
+  return crop.w < item.width || crop.h < item.height;
+}
+
 function estimateDims(item, s) {
   const bw = s.width;
   const bh = s.height;
   const ow = item.width;
   const oh = item.height;
   if (!ow || !oh) return { w: bw, h: bh };
-  const inside = ow <= bw && oh <= bh;
-  if (s.mode === "fill") return s.noUpscale && inside ? { w: ow, h: oh } : { w: bw, h: bh };
+  if (s.mode === "fill") return cropDims(ow, oh, bw, bh, s.noUpscale);
   if (s.mode === "pad") return { w: bw, h: bh };
   return fitInside(ow, oh, bw, bh, s.noUpscale);
+}
+
+// True when Never enlarge prevents this image from reaching the target size.
+function limitInfo(item, s) {
+  if (!item || !item.width || !item.height || !s.noUpscale) return null;
+  const bw = s.width;
+  const bh = s.height;
+  const ow = item.width;
+  const oh = item.height;
+  if (s.mode === "fit") {
+    if (ow > bw || oh > bh) return null;
+    const free = fitInside(ow, oh, bw, bh, false);
+    if (free.w <= ow && free.h <= oh) return null;
+    return {
+      w: ow,
+      h: oh,
+      targetW: bw,
+      targetH: bh,
+      message: `Not enlarged — kept at ${ow}×${oh}, below the ${bw}×${bh} target`,
+    };
+  }
+  if (s.mode === "pad") {
+    if (ow > bw || oh > bh) return null;
+    const free = fitInside(ow, oh, bw, bh, false);
+    if (free.w <= ow && free.h <= oh) return null;
+    return {
+      w: ow,
+      h: oh,
+      targetW: bw,
+      targetH: bh,
+      message: `Image not enlarged — kept at ${ow}×${oh} on the ${bw}×${bh} canvas`,
+    };
+  }
+  if (s.mode === "fill") {
+    const out = cropDims(ow, oh, bw, bh, true);
+    if (out.w >= bw && out.h >= bh) return null;
+    return {
+      w: out.w,
+      h: out.h,
+      targetW: bw,
+      targetH: bh,
+      message: `Not enlarged — cropped to ${out.w}×${out.h}, below the ${bw}×${bh} target`,
+    };
+  }
+  return null;
 }
 
 /* The Rust backend preserves GIF/BMP for "original"; mirror that here. */
@@ -397,7 +456,7 @@ function outputName(item, est, fmt) {
 }
 
 function isStale(item) {
-  return item.status === "done" && !!item.outSig && item.outSig !== signature();
+  return item.status === "done" && !!item.outSig && item.outSig !== signature(item);
 }
 
 function freshItems() {
@@ -413,15 +472,6 @@ function fixSelection() {
   if (sel && state.items.some((it) => it.id === sel)) return;
   const next = state.items.find((it) => it.width > 0) || state.items[0] || null;
   state.view.selectedId = next ? next.id : null;
-}
-
-// Sizes shown in the W/H boxes. In Fit mode those are the selected image's
-// actual fitted output; settings keep the target box used for the batch.
-function displayDims() {
-  const s = state.settings;
-  const item = s.mode === "fit" ? selectedItem() : null;
-  if (item && item.width > 0 && item.height > 0) return estimateDims(item, s);
-  return { w: s.width, h: s.height };
 }
 
 /* ------------------------------------------------------------- rendering --- */
@@ -450,10 +500,19 @@ function syncControls() {
     }
     el.value = String(v);
   };
-  const shown = displayDims();
-  syncDim(els.targetWidth, shown.w);
-  syncDim(els.targetHeight, shown.h);
+  // W/H boxes are the shared batch target and never change with selection.
+  syncDim(els.targetWidth, s.width);
+  syncDim(els.targetHeight, s.height);
   els.noUpscale.checked = s.noUpscale;
+
+  const limitedCount = resizable.filter((it) => limitInfo(it, s)).length;
+  els.limitNote.hidden = limitedCount === 0;
+  if (limitedCount) {
+    const n = `${limitedCount} image${limitedCount === 1 ? "" : "s"}`;
+    els.limitNoteText.textContent = s.mode === "pad"
+      ? `Never enlarge: ${n} kept at original size on the ${s.width}×${s.height} canvas`
+      : `Never enlarge: ${n} kept below the ${s.width}×${s.height} target`;
+  }
 
   if (document.activeElement !== els.qualityRange) els.qualityRange.value = String(s.quality);
   els.qualityRange.disabled = s.format === "png";
@@ -487,13 +546,13 @@ function syncControls() {
     btn.classList.toggle("is-active", active);
     btn.setAttribute("aria-checked", active ? "true" : "false");
   });
-  const seg = els.app.querySelector(".seg");
-  if (seg) {
-    const btns = Array.from(seg.querySelectorAll("button[data-mode]"));
+  const modeSeg = els.app.querySelector("#modeSeg");
+  if (modeSeg) {
+    const btns = Array.from(modeSeg.querySelectorAll("button[data-mode]"));
     const idx = btns.findIndex((b) => b.dataset.mode === s.mode);
     if (idx >= 0) {
-      seg.style.setProperty("--i", String(idx));
-      seg.style.setProperty("--n", String(btns.length));
+      modeSeg.style.setProperty("--i", String(idx));
+      modeSeg.style.setProperty("--n", String(btns.length));
     }
   }
 
@@ -502,15 +561,6 @@ function syncControls() {
     btn.classList.toggle("is-active", active);
     btn.setAttribute("aria-pressed", active ? "true" : "false");
   });
-
-  els.aspectLock.classList.toggle("is-on", state.aspectLock);
-  els.aspectLock.setAttribute("aria-pressed", String(state.aspectLock));
-  els.aspectLock.setAttribute("aria-label", state.aspectLock ? "Unlock aspect ratio" : "Lock aspect ratio");
-  els.aspectLock.title = state.aspectLock
-    ? "Aspect ratio locked — editing one size updates the other"
-    : "Lock aspect ratio";
-  els.lockIconUse.setAttribute("href", state.aspectLock ? "#i-lock" : "#i-lock-open");
-  els.lockState.textContent = state.aspectLock ? "Locked" : "Unlocked";
 
   els.app.querySelectorAll(".zoom-seg [data-zoom]").forEach((btn) => {
     const active = btn.dataset.zoom === state.view.zoom;
@@ -578,6 +628,7 @@ function queueItemHTML(item, i, current) {
   const fmt = outputFormatFor(item, s);
   const est = estimateDims(item, s);
   const resizable = item.width > 0;
+  const limit = resizable ? limitInfo(item, s) : null;
   const chipKey = st === "done" ? (stale ? "stale" : "done") : st;
   const chipText = { done: "Done", stale: "Outdated", queued: "Queued", working: "Resizing", error: "Error" }[chipKey] || "Queued";
   const chipIcon = { done: "check", stale: "refresh", queued: "clock", working: "loader", error: "alert" }[chipKey] || "clock";
@@ -627,8 +678,9 @@ function queueItemHTML(item, i, current) {
     }
   }
 
-  return `<li class="qi${isNew ? " is-new" : ""}" data-id="${esc(item.id)}" data-status="${esc(st)}"${stale ? ' data-stale="1"' : ""}${current ? ' data-current="1" aria-current="true"' : ""}${!resizable ? ' data-failed="1"' : ""} style="--i:${i}">
-    <button class="qi-pick" type="button" data-action="select" data-id="${esc(item.id)}" aria-label="Preview ${esc(item.name)}" title="Preview ${esc(item.name)}">
+  return `<li class="qi${isNew ? " is-new" : ""}" data-id="${esc(item.id)}" data-status="${esc(st)}"${stale ? ' data-stale="1"' : ""}${current ? ' data-current="1" aria-current="true"' : ""}${!resizable ? ' data-failed="1"' : ""}${limit ? ' data-limit="1"' : ""} style="--i:${i}">
+    ${limit ? `<span class="qi-limit" title="${esc(limit.message)}" aria-label="${esc(limit.message)}">${icon("alert", 10)}</span>` : ""}
+    <button class="qi-pick" type="button" data-action="select" data-id="${esc(item.id)}" aria-label="${esc(limit ? `${limit.message} — preview ${item.name}` : `Preview ${item.name}`)}" title="${esc(limit ? `${limit.message} — preview ${item.name}` : `Preview ${item.name}`)}">
       <span class="qi-thumb">${thumb}<span class="qi-spin" aria-hidden="true">${icon("loader", 18, "spin")}</span></span>
     </button>
     <div class="qi-body">
@@ -671,6 +723,10 @@ function renderStage() {
     els.pvError.hidden = true;
     els.selName.textContent = "No image selected";
     els.selMeta.textContent = "—";
+    els.selLimit.hidden = true;
+    els.centerCrop.hidden = true;
+    els.centerCrop.disabled = true;
+    els.pvPanHint.hidden = true;
     lastStageId = null;
     return;
   }
@@ -682,6 +738,10 @@ function renderStage() {
     els.pvErrorText.textContent = item.error || "Not a readable image";
     els.selName.textContent = item.name;
     els.selMeta.textContent = "Unreadable image";
+    els.selLimit.hidden = true;
+    els.centerCrop.hidden = true;
+    els.centerCrop.disabled = true;
+    els.pvPanHint.hidden = true;
     lastStageId = null;
     return;
   }
@@ -689,14 +749,20 @@ function renderStage() {
   const s = state.settings;
   const est = estimateDims(item, s);
   const fmt = outputFormatFor(item, s);
+  const limit = limitInfo(item, s);
   const flow = `${item.width}×${item.height} → ${est.w}×${est.h}`;
   els.selName.textContent = item.name;
   els.selMeta.textContent = flow;
+  els.selLimit.hidden = !limit;
+  els.selLimitText.textContent = limit ? limit.message : "";
 
   const thumbState = item.thumbState || "idle";
   if (!item.thumb) {
     els.stageEmpty.hidden = true;
     els.pvWrap.hidden = true;
+    els.centerCrop.hidden = true;
+    els.centerCrop.disabled = true;
+    els.pvPanHint.hidden = true;
     if (thumbState === "failed" || thumbState === "done") {
       els.pvLoading.hidden = true;
       els.pvError.hidden = false;
@@ -743,6 +809,30 @@ function renderStage() {
     els.pvImg.src = item.thumb;
   }
   els.pvImg.alt = `Output preview of ${item.name}`;
+  const imgStyle = els.pvImg.style;
+  imgStyle.width = "";
+  imgStyle.height = "";
+  imgStyle.objectPosition = "";
+  if (s.mode === "pad") {
+    // Draw the image at the same relative size it will occupy on the output
+    // canvas, so Never enlarge's original-size placement is shown accurately.
+    const content = fitInside(item.width, item.height, s.width, s.height, s.noUpscale);
+    imgStyle.width = `${(content.w / s.width) * 100}%`;
+    imgStyle.height = `${(content.h / s.height) * 100}%`;
+  }
+  const canPan = s.mode === "fill" && cropHasOverflow(item, s);
+  const centered = cropIsCentered(item);
+  if (s.mode === "fill") {
+    const c = cropOf(item);
+    imgStyle.objectPosition = `${(c.x * 100).toFixed(3)}% ${(c.y * 100).toFixed(3)}%`;
+  }
+  els.pvFrame.dataset.pan = canPan ? "1" : "0";
+  els.pvFrame.title = canPan ? "Drag to reposition the crop · double-click to center" : "";
+  els.centerCrop.hidden = !canPan;
+  els.centerCrop.disabled = !canPan || centered || state.resizing;
+  els.centerCrop.title = centered ? "Crop is centered" : "Re-center crop (or double-click the preview)";
+  els.centerCrop.setAttribute("aria-label", centered ? "Crop is centered" : "Re-center crop");
+  els.pvPanHint.hidden = !(canPan && centered && !state.resizing);
 
   const busy = item.status === "working" || (state.resizing && item.status === "queued");
   const stale = isStale(item);
@@ -951,6 +1041,7 @@ async function addPaths(paths) {
       outSig: null,
       thumb: null,
       thumbState: "idle",
+      crop: { ...DEFAULT_CROP },
     };
     state.items.push(item);
     if (readable) {
@@ -1017,7 +1108,13 @@ async function resizeAll() {
     return;
   }
   const s = { ...state.settings };
-  const sig = signature();
+  const cropSnapshot = new Map(targets.map((it) => [it.id, cropOf(it)]));
+  const sigById = new Map(targets.map((it) => [it.id, signature(it, s, cropSnapshot.get(it.id))]));
+  const cropPositions = {};
+  for (const it of targets) {
+    const c = cropSnapshot.get(it.id);
+    cropPositions[it.path] = { x: c.x, y: c.y };
+  }
   state.resizing = true;
   state.progress = { index: 0, total: targets.length };
   state.status = { text: `Resizing 0 of ${targets.length}…`, tone: "busy" };
@@ -1035,6 +1132,7 @@ async function resizeAll() {
       quality: s.quality,
       dontUpscale: s.noUpscale,
       outputDir: (els.outputDir.value || "").trim() || null,
+      cropPositions,
     });
   } catch (err) {
     for (const it of targets) {
@@ -1061,14 +1159,15 @@ async function resizeAll() {
     if (!r && list[idx] && (!list[idx].input || list[idx].input === it.path)) r = list[idx];
     if (!r) r = list.find((x) => x && (x.input === it.path || (!x.input && x.name === it.name)));
     if (r && r.output && !r.error) {
+      const est = estimateDims(it, s);
       it.out = {
         path: r.output,
         name: baseName(r.output),
-        width: r.new_width ?? s.width,
-        height: r.new_height ?? s.height,
+        width: r.new_width ?? est.w,
+        height: r.new_height ?? est.h,
         bytes: r.output_bytes ?? 0,
       };
-      it.outSig = sig;
+      it.outSig = sigById.get(it.id) || signature(it, s, cropSnapshot.get(it.id));
       it.error = null;
       it.status = "done";
       ok++;
@@ -1236,6 +1335,117 @@ function setZoom(zoom) {
 
 function toggleZoom() {
   setZoom(state.view.zoom === "100" ? "fit" : "100");
+}
+
+/* ---------------------------------------------------------- crop dragging --- */
+
+let cropPan = null;
+
+function applyCropPosition(item) {
+  if (!item || state.settings.mode !== "fill") return;
+  const c = cropOf(item);
+  els.pvImg.style.objectPosition = `${(c.x * 100).toFixed(3)}% ${(c.y * 100).toFixed(3)}%`;
+}
+
+function onCropPointerDown(e) {
+  if (cropPan || state.resizing) return;
+  if (typeof e.button === "number" && e.button !== 0) return;
+  const item = selectedItem();
+  const s = state.settings;
+  if (!item || s.mode !== "fill" || !item.thumb || !cropHasOverflow(item, s)) return;
+  const fw = els.pvFrame.clientWidth;
+  const fh = els.pvFrame.clientHeight;
+  if (!fw || !fh || !item.width || !item.height) return;
+  const scaled = Math.max(fw / item.width, fh / item.height);
+  const overflowX = Math.max(0, item.width * scaled - fw);
+  const overflowY = Math.max(0, item.height * scaled - fh);
+  if (overflowX < 0.5 && overflowY < 0.5) return;
+  e.preventDefault();
+  const c = cropOf(item);
+  cropPan = {
+    pointerId: e.pointerId,
+    item,
+    startX: e.clientX,
+    startY: e.clientY,
+    startCropX: c.x,
+    startCropY: c.y,
+    overflowX,
+    overflowY,
+    moved: false,
+  };
+  try {
+    els.pvFrame.setPointerCapture(e.pointerId);
+  } catch (err) {}
+  els.pvWrap.classList.add("is-panning");
+  els.pvFrame.classList.add("is-panning");
+}
+
+function onCropPointerMove(e) {
+  if (!cropPan) return;
+  if (
+    e.pointerId !== undefined &&
+    cropPan.pointerId !== undefined &&
+    e.pointerId !== cropPan.pointerId
+  ) {
+    return;
+  }
+  const dx = e.clientX - cropPan.startX;
+  const dy = e.clientY - cropPan.startY;
+  if (!cropPan.moved && Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
+  e.preventDefault();
+  cropPan.moved = true;
+  const item = cropPan.item;
+  if (!state.items.includes(item)) return;
+  const nx = cropPan.overflowX > 0.5
+    ? clamp(cropPan.startCropX - dx / cropPan.overflowX, 0, 1)
+    : cropPan.startCropX;
+  const ny = cropPan.overflowY > 0.5
+    ? clamp(cropPan.startCropY - dy / cropPan.overflowY, 0, 1)
+    : cropPan.startCropY;
+  item.crop = { x: nx, y: ny };
+  applyCropPosition(item);
+  if (Math.abs(nx - 0.5) > 0.0005 || Math.abs(ny - 0.5) > 0.0005) {
+    els.pvPanHint.hidden = true;
+  }
+}
+
+function endCropPan(e) {
+  if (!cropPan) return;
+  if (
+    e &&
+    e.pointerId !== undefined &&
+    cropPan.pointerId !== undefined &&
+    e.pointerId !== cropPan.pointerId
+  ) {
+    return;
+  }
+  const { pointerId, moved } = cropPan;
+  cropPan = null;
+  try {
+    els.pvFrame.releasePointerCapture(pointerId);
+  } catch (err) {}
+  els.pvWrap.classList.remove("is-panning");
+  els.pvFrame.classList.remove("is-panning");
+  if (moved) scheduleRender();
+}
+
+function onCropDoubleClick(e) {
+  if (state.resizing) return;
+  const item = selectedItem();
+  const s = state.settings;
+  if (!item || s.mode !== "fill" || !cropHasOverflow(item, s) || cropIsCentered(item)) return;
+  e.preventDefault();
+  item.crop = { ...DEFAULT_CROP };
+  renderAll();
+}
+
+function setupCropDragging() {
+  els.pvFrame.addEventListener("pointerdown", onCropPointerDown);
+  els.pvFrame.addEventListener("dblclick", onCropDoubleClick);
+  els.pvFrame.addEventListener("lostpointercapture", endCropPan);
+  window.addEventListener("pointermove", onCropPointerMove);
+  window.addEventListener("pointerup", endCropPan);
+  window.addEventListener("pointercancel", endCropPan);
 }
 
 function selectedValidList() {
@@ -1624,15 +1834,19 @@ function handleAppClick(e) {
       }
       return;
     }
+    case "centerCrop": {
+      if (state.resizing) return;
+      const item = selectedItem();
+      if (!item || state.settings.mode !== "fill" || cropIsCentered(item)) return;
+      item.crop = { ...DEFAULT_CROP };
+      renderAll();
+      return;
+    }
     case "remove": {
       const it = removeItem(id);
       if (it) toast(`Removed ${it.name}`, "info");
       return;
     }
-    case "lock":
-      toggleLock();
-      renderAll();
-      return;
     case "help":
       openHelp();
       return;
@@ -1947,6 +2161,7 @@ function init() {
   syncAppVersion();
   setupNativeDragDrop();
   setupHtmlDragDrop();
+  setupCropDragging();
   setupOverlays();
   observeStage();
 
@@ -1975,9 +2190,7 @@ function init() {
     setSetting("noUpscale", els.noUpscale.checked);
     renderAll();
   });
-  for (const el of [els.targetWidth, els.targetHeight, els.qualityRange]) {
-    el.addEventListener("focusout", () => setTimeout(syncControls, 0));
-  }
+  els.qualityRange.addEventListener("focusout", () => setTimeout(syncControls, 0));
 
   window.addEventListener("keydown", onGlobalKeydown);
   renderAll();

@@ -29,9 +29,10 @@ The workspace centers on a large preview canvas with the queue in a filmstrip be
 ## Features
 
 - **Queue multiple images** — drop files or folders onto the window, or paste a list of paths. Folders are scanned recursively for images, and duplicates are skipped.
-- **Resize to your target size** — enter a target width and height (each 1–10,000 px) and pick a mode: **Fit image** scales inside the box, **Crop canvas** covers the box and center-crops to the exact size, **Pad canvas** centers the image on an exact-size canvas. Aspect ratio is never distorted.
-- **Preview before you export** — queue rows show real thumbnails, and the preview pane above the queue shows the exact output — cropping, padding, and final dimensions — for the selected image, updating live as you change mode or target. Expand fills the window area for a closer look.
-- **Prevent upscaling** — keep images that are already smaller than the target at their original dimensions (on by default).
+- **Resize to your target size** — enter a target width and height (each 1–10,000 px) and pick a mode: **Fit image** scales inside the box without cropping, **Crop canvas** crops to the box's aspect ratio (producing the exact target size when the source is large enough), and **Pad canvas** centers the image on an exact target-size canvas. Aspect ratio is never distorted.
+- **Reposition the crop** — in Crop mode, drag the image in the preview to choose which part stays in frame. Each image keeps its own crop position; double-click the preview or use **Center crop** to snap back to the center.
+- **Preview before you export** - queue rows show real thumbnails, and the preview pane above the queue shows the exact output - cropping, padding, and final dimensions - for the selected image, updating live as you change mode or target. The target size boxes stay fixed for the whole batch; the selected image's actual output dimensions appear above the preview and in its queue row. Expand fills the window area for a closer look.
+- **Prevent upscaling** — on by default, Never enlarge never scales image pixels up. Fit keeps small images at their original size; Crop still trims to the target aspect ratio at the largest size that needs no upscaling, so some images finish below the target; Pad keeps the image at its original size on the target-size canvas. Any image kept below the target is flagged in the preview, queue, and settings.
 - **Format and quality control** — keep each file's original format or export the batch as JPEG or PNG. The quality slider (10–100) applies to JPEG output.
 - **Flexible output** — write copies to a `bytesize-output` folder next to each source, or send the whole batch to a custom folder.
 - **Clear results** — every row shows source dimensions, output dimensions, output path, status, and output size. Batch tiles summarize size before, after, and saved.
@@ -41,12 +42,13 @@ The workspace centers on a large preview canvas with the queue in a filmstrip be
 
 By default, resized copies are written to a `bytesize-output` folder beside each source image. Set an output folder in the sidebar to send the whole batch to one location instead.
 
-Output names use the original stem followed by the target box:
+Output names use the original stem followed by the final output dimensions, so the name always matches the saved file — including when Fit or Crop with Never enlarge keeps an image below the target:
 
-| Target box | Input | Output |
-| --- | --- | --- |
-| 1200 × 900 px, original format | `photo.jpg` | `photo-1200x900.jpg` |
-| 800 × 800 px, original format | `banner.png` | `banner-800x800.png` |
+| Target box | Mode | Input | Output |
+| --- | --- | --- | --- |
+| 1200 × 900 px, original format | Fit | `photo.jpg` | `photo-1200x900.jpg` |
+| 800 × 800 px, original format | Pad | `banner.png` | `banner-800x800.png` |
+| 500 × 500 px, Never enlarge | Crop | `portrait.jpg` (335 × 597) | `portrait-335x335.jpg` |
 
 If two outputs in the same batch would share a name, the later one receives a numeric suffix such as `photo-1200x900 (2).jpg`. If an output file already exists, a numeric suffix is added instead of overwriting it.
 
