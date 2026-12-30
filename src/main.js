@@ -241,7 +241,20 @@ function setSetting(key, value) {
       let v = Math.round(Number(value));
       if (!Number.isFinite(v) || v < 1) return;
       v = clamp(v, 1, 10000);
-      if (state.aspectLock) {
+      const fitItem = s.mode === "fit" ? selectedItem() : null;
+      if (fitItem && fitItem.width > 0 && fitItem.height > 0) {
+        // Fit boxes show the selected image's actual output, so a typed value
+        // is the desired output on that axis; size the box from the image
+        // ratio (ceil on the other axis keeps the typed axis binding).
+        if (key === "width") {
+          s.width = v;
+          s.height = clamp(Math.ceil((v * fitItem.height) / fitItem.width), 1, 10000);
+        } else {
+          s.height = v;
+          s.width = clamp(Math.ceil((v * fitItem.width) / fitItem.height), 1, 10000);
+        }
+        if (state.aspectLock) state.lockedRatio = s.width / s.height;
+      } else if (state.aspectLock) {
         const other = key === "width" ? "height" : "width";
         const ratio = state.lockedRatio || 1;
         const ov = key === "width" ? Math.round(v / ratio) : Math.round(v * ratio);
@@ -402,6 +415,15 @@ function fixSelection() {
   state.view.selectedId = next ? next.id : null;
 }
 
+// Sizes shown in the W/H boxes. In Fit mode those are the selected image's
+// actual fitted output; settings keep the target box used for the batch.
+function displayDims() {
+  const s = state.settings;
+  const item = s.mode === "fit" ? selectedItem() : null;
+  if (item && item.width > 0 && item.height > 0) return estimateDims(item, s);
+  return { w: s.width, h: s.height };
+}
+
 /* ------------------------------------------------------------- rendering --- */
 
 function presetOptionsHTML(custom = []) {
@@ -428,8 +450,9 @@ function syncControls() {
     }
     el.value = String(v);
   };
-  syncDim(els.targetWidth, s.width);
-  syncDim(els.targetHeight, s.height);
+  const shown = displayDims();
+  syncDim(els.targetWidth, shown.w);
+  syncDim(els.targetHeight, shown.h);
   els.noUpscale.checked = s.noUpscale;
 
   if (document.activeElement !== els.qualityRange) els.qualityRange.value = String(s.quality);
@@ -698,19 +721,15 @@ function renderStage() {
   if (!(availH > 60)) availH = 400;
 
   const zoom = state.view.zoom;
-  // Fit frames the whole target box so the fitted image's slack stays visible
-  // inside it; the other modes output exactly the box, so est already equals it.
-  const frameW = s.mode === "fit" ? s.width : est.w;
-  const frameH = s.mode === "fit" ? s.height : est.h;
   let fw;
   let fh;
   if (zoom === "100") {
-    fw = frameW;
-    fh = frameH;
+    fw = est.w;
+    fh = est.h;
   } else {
-    const k = Math.min(availW / frameW, availH / frameH);
-    fw = frameW * k;
-    fh = frameH * k;
+    const k = Math.min(availW / est.w, availH / est.h);
+    fw = est.w * k;
+    fh = est.h * k;
   }
   fw = Math.max(20, Math.floor(fw));
   fh = Math.max(20, Math.floor(fh));
