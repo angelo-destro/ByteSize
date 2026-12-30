@@ -30,6 +30,9 @@ graphify-out/
 # Design showcase (removed from the repo — keep it out)
 designs/
 
+# Local updater signing material + release notes (never commit)
+signing/
+
 # Updater signing keys (never commit — losing them breaks future updates)
 *.key
 *.key.pub
