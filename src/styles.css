@@ -1240,6 +1240,12 @@ html[data-theme="light"] .rail-btn .glyph-moon {
   border-top: 0;
 }
 
+/* Output through Save to sits at the bottom of the panel, with the spare
+   height as a gap above it; collapsing to normal flow when space runs out. */
+.settings-scroll .sect-output {
+  margin-top: auto;
+}
+
 .sect-head {
   display: flex;
   align-items: baseline;
