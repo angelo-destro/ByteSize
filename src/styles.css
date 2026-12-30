@@ -24,7 +24,7 @@ body {
   --surface-2: #161d22;
   --top: rgba(13, 17, 20, 0.92);
   --rail: rgba(11, 15, 18, 0.82);
-  --side: rgba(15, 20, 24, 0.9);
+  --side: var(--rail);
   --film: rgba(11, 15, 18, 0.8);
   --ink: #eef4f1;
   --muted: #91a19b;
@@ -2560,7 +2560,7 @@ html[data-theme="light"] #app {
   --surface-2: #f6f8f7;
   --top: rgba(255, 255, 255, 0.9);
   --rail: rgba(255, 255, 255, 0.72);
-  --side: rgba(255, 255, 255, 0.88);
+  --side: var(--rail);
   --film: rgba(255, 255, 255, 0.8);
   --ink: #182320;
   --muted: #5f6e69;
