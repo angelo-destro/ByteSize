@@ -480,6 +480,68 @@ function presetOptionsHTML(custom = []) {
     .join("")}`;
 }
 
+/* Output format keycaps: the chosen key presses down, then springs back up. */
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+function animateFormatKeycap(prevBtn, nextBtn) {
+  if (reduceMotion.matches || typeof nextBtn.animate !== "function") return;
+
+  const cs = getComputedStyle(nextBtn);
+  const accent2 = cs.getPropertyValue("--accent-2").trim() || "#14a67d";
+  const glow = cs.getPropertyValue("--accent-glow").trim() || "rgba(0, 0, 0, 0.2)";
+  const pressedShadow = `0 1px 0 0 ${accent2}, 0 2px 4px -2px ${glow}, inset 0 1px 0 rgba(255, 255, 255, 0.22)`;
+  const restShadow = `0 4px 0 0 ${accent2}, 0 9px 14px -5px ${glow}, inset 0 1px 0 rgba(255, 255, 255, 0.3)`;
+  const cancelKeycap = (btn) => {
+    if (typeof btn.getAnimations !== "function") return;
+    btn.getAnimations().forEach((a) => {
+      if (a.id === "keycap") a.cancel();
+    });
+  };
+
+  // Let the old key drop back to neutral.
+  const oldCS = getComputedStyle(prevBtn);
+  const oldT = oldCS.transform;
+  const oldS = oldCS.boxShadow;
+  cancelKeycap(prevBtn);
+  prevBtn.animate(
+    [
+      {
+        transform: oldT && oldT !== "none" ? oldT : "translateY(-1px) scale(1)",
+        boxShadow: oldS && oldS !== "none" ? oldS : restShadow,
+      },
+      {
+        transform: "translateY(0px) scale(1)",
+        boxShadow:
+          "0 0 0 0 transparent, 0 0 0 0 transparent, inset 0 1px 0 rgba(255, 255, 255, 0)",
+      },
+    ],
+    { duration: 200, easing: "cubic-bezier(0.22, 0.8, 0.28, 1)", id: "keycap" }
+  );
+
+  // Press the new key in, then spring it up onto its lip.
+  cancelKeycap(nextBtn);
+  nextBtn.animate(
+    [
+      {
+        transform: "translateY(0px) scale(1)",
+        boxShadow: pressedShadow,
+        easing: "cubic-bezier(0.4, 0, 1, 1)",
+      },
+      {
+        offset: 0.42,
+        transform: "translateY(2px) scale(0.975)",
+        boxShadow: pressedShadow,
+        easing: "cubic-bezier(0.34, 1.56, 0.64, 1)",
+      },
+      {
+        transform: "translateY(-1px) scale(1)",
+        boxShadow: restShadow,
+      },
+    ],
+    { duration: 300, id: "keycap" }
+  );
+}
+
 function syncControls() {
   const s = state.settings;
   const resizable = state.items.filter((it) => it.width > 0);
@@ -550,11 +612,16 @@ function syncControls() {
     }
   }
 
+  let prevFormatBtn = null;
+  let nextFormatBtn = null;
   els.app.querySelectorAll("button[data-format]").forEach((btn) => {
     const active = btn.dataset.format === s.format;
+    if (active && !btn.classList.contains("is-active")) nextFormatBtn = btn;
+    if (!active && btn.classList.contains("is-active")) prevFormatBtn = btn;
     btn.classList.toggle("is-active", active);
     btn.setAttribute("aria-pressed", active ? "true" : "false");
   });
+  if (prevFormatBtn && nextFormatBtn) animateFormatKeycap(prevFormatBtn, nextFormatBtn);
 
   els.app.querySelectorAll(".zoom-seg [data-zoom]").forEach((btn) => {
     const active = btn.dataset.zoom === state.view.zoom;
