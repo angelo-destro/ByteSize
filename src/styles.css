@@ -138,6 +138,33 @@ body {
   color: var(--muted);
 }
 
+.top-feedback {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 11px;
+  color: var(--faint);
+  white-space: nowrap;
+}
+
+.top-feedback a {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.top-feedback a:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+@media (max-width: 900px) {
+  .top-feedback {
+    display: none;
+  }
+}
+
 .ic {
   fill: none;
   stroke: currentColor;
