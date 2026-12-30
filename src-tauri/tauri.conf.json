@@ -44,7 +44,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDMyNUFEMzJGRUI4RTYzOEYKUldTUFk0N3JMOU5hTXZCV0VROXV0SmFDcnY1Sjh4QkdRTlJ1U1dYNm5tckdtY1FrMm1jS2VvVngK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDc2RjNFNEYzOEQyRjY3Q0IKUldUTFp5K044K1R6ZGp0RUs3N0ptNGx6Y21LZi8ya2MyaE1tWEd5b1h6MHFIQUpJLzFEZGl3NE4K",
       "endpoints": [
         "https://github.com/angelo-destro/ByteSize/releases/latest/download/latest.json"
       ],

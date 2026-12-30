@@ -140,7 +140,7 @@ fn limits_with_alloc(max_alloc: u64) -> image::Limits {
 
 fn probe_dimensions(path: &Path) -> Result<(u32, u32), String> {
     check_file_size(path)?;
-    let mut reader = ImageReader::open(path).map_err(|e| e.to_string())?;
+    let reader = ImageReader::open(path).map_err(|e| e.to_string())?;
     let mut reader = reader
         .with_guessed_format()
         .map_err(|e| e.to_string())?;
@@ -202,7 +202,7 @@ fn is_animated_gif(path: &Path) -> bool {
 /// upright instead of sideways.
 fn decode_oriented(path: &Path) -> Result<DynamicImage, String> {
     check_file_size(path).map_err(|e| format!("Cannot read file: {e}"))?;
-    let mut reader = ImageReader::open(path).map_err(|e| format!("Cannot open file: {e}"))?;
+    let reader = ImageReader::open(path).map_err(|e| format!("Cannot open file: {e}"))?;
     let mut reader = reader
         .with_guessed_format()
         .map_err(|e| format!("Cannot read file: {e}"))?;
