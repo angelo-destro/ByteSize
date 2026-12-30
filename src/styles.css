@@ -1684,9 +1684,14 @@ html[data-theme="light"] .rail-btn .glyph-moon {
   color: var(--accent-ink);
 }
 
-/* The pill carries its own label copy; the button's copy hides underneath. */
+/* The pill carries its own label copy; the button's copy hides underneath,
+   but only once the pill has travelled most of the way there — otherwise a
+   long hop (Original -> WebP) would leave the target text invisible until
+   the pill arrives. Deactivation has no delay, so the old label reappears
+   immediately as the pill leaves. */
 .side .fchip.is-active .fchip-label {
   opacity: 0;
+  transition-delay: calc(var(--move, 300ms) * 0.8);
 }
 
 .side .fchip:active {
@@ -1702,6 +1707,7 @@ html[data-theme="light"] .rail-btn .glyph-moon {
   align-items: center;
   justify-content: center;
   pointer-events: none;
+  transition: opacity 0.12s ease;
 }
 
 .side .fchip:focus-visible {
