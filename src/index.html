@@ -239,33 +239,34 @@
             </div>
           </section>
 
-          <section class="sect sect-output">
-            <div class="sect-head"><span class="flabel">Output</span><span class="sect-hint" id="formatLabel">Original format</span></div>
-            <div class="fchips" role="group" aria-label="Output format">
-              <span class="fpill" aria-hidden="true"><span class="pill-body"></span><span class="pill-clip"><span class="pill-labels"><span>Original</span><span>JPEG</span><span>PNG</span><span>WebP</span></span></span></span>
-              <button type="button" class="fchip" data-format="original" title="Keep each file’s format"><span class="fchip-label">Original</span></button>
-              <button type="button" class="fchip" data-format="jpeg" title="Smallest · no transparency"><span class="fchip-label">JPEG</span></button>
-              <button type="button" class="fchip" data-format="png" title="Lossless · keeps transparency"><span class="fchip-label">PNG</span></button>
-              <button type="button" class="fchip" data-format="webp" title="Modern · small &amp; sharp"><span class="fchip-label">WebP</span></button>
-            </div>
-            <div class="fld" id="qualityField" data-when="quality">
-              <div class="fld-head"><span class="flabel">Quality</span><span class="qval" id="qualityValue">85%</span></div>
-              <input class="range" id="qualityRange" type="range" min="10" max="100" step="1" data-bind="quality" aria-label="Output quality" />
-            </div>
-            <div class="fld">
-              <div class="fld-head"><span class="flabel">Save to</span></div>
-              <div class="inp out-dir-row">
-                <span class="out-dir-ic" aria-hidden="true">
-                  <svg class="ic" width="15" height="15" viewBox="0 0 24 24"><use href="#i-folder-open" /></svg>
-                </span>
-                <input id="outputDir" type="text" placeholder="bytesize-output (default)" autocomplete="off" spellcheck="false" aria-label="Output folder" />
-                <button type="button" class="out-dir-pick" data-action="pickOutputDir" title="Choose output folder" aria-label="Choose output folder">
-                  <svg class="ic" width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-folder-open" /></svg>
-                </button>
-              </div>
-            </div>
-          </section>
         </div>
+
+        <section class="sect sect-output">
+          <div class="sect-head"><span class="flabel">Output</span><span class="sect-hint" id="formatLabel">Original format</span></div>
+          <div class="fchips" role="group" aria-label="Output format">
+            <span class="fpill" aria-hidden="true"><span class="pill-body"></span><span class="pill-clip"><span class="pill-labels"><span>Original</span><span>JPEG</span><span>PNG</span><span>WebP</span></span></span></span>
+            <button type="button" class="fchip" data-format="original" title="Keep each file’s format"><span class="fchip-label">Original</span></button>
+            <button type="button" class="fchip" data-format="jpeg" title="Smallest · no transparency"><span class="fchip-label">JPEG</span></button>
+            <button type="button" class="fchip" data-format="png" title="Lossless · keeps transparency"><span class="fchip-label">PNG</span></button>
+            <button type="button" class="fchip" data-format="webp" title="Modern · small &amp; sharp"><span class="fchip-label">WebP</span></button>
+          </div>
+          <div class="fld" id="qualityField" data-when="quality">
+            <div class="fld-head"><span class="flabel">Quality</span><span class="qval" id="qualityValue">85%</span></div>
+            <input class="range" id="qualityRange" type="range" min="10" max="100" step="1" data-bind="quality" aria-label="Output quality" />
+          </div>
+          <div class="fld">
+            <div class="fld-head"><span class="flabel">Save to</span></div>
+            <div class="inp out-dir-row">
+              <span class="out-dir-ic" aria-hidden="true">
+                <svg class="ic" width="15" height="15" viewBox="0 0 24 24"><use href="#i-folder-open" /></svg>
+              </span>
+              <input id="outputDir" type="text" placeholder="bytesize-output (default)" autocomplete="off" spellcheck="false" aria-label="Output folder" />
+              <button type="button" class="out-dir-pick" data-action="pickOutputDir" title="Choose output folder" aria-label="Choose output folder">
+                <svg class="ic" width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-folder-open" /></svg>
+              </button>
+            </div>
+          </div>
+        </section>
 
         <div class="deck-foot">
           <button type="button" class="btn btn-primary deck-resize" id="resizeBtn" data-action="resize" title="Resize everything (Ctrl+Enter)" disabled>

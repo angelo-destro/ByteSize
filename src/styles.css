@@ -1242,6 +1242,7 @@ html[data-theme="light"] .rail-btn .glyph-moon {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -1259,10 +1260,11 @@ html[data-theme="light"] .rail-btn .glyph-moon {
   border-top: 0;
 }
 
-/* Output through Save to sits at the bottom of the panel, with the spare
-   height as a gap above it; collapsing to normal flow when space runs out. */
-.settings-scroll .sect-output {
-  margin-top: auto;
+/* Output through Save to is a fixed block above Resize, outside the scroll
+   area, so height changes above it (e.g. the limit note) never shift it. */
+.sect-output {
+  flex: none;
+  padding: 12px 16px 8px;
 }
 
 .sect-head {
