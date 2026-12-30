@@ -218,7 +218,7 @@
               <div class="inp"><span class="dimtag" aria-hidden="true">H</span><input id="targetHeight" type="number" data-bind="height" min="1" max="10000" inputmode="numeric" aria-label="Target height in pixels (shared by batch)" /></div>
             </div>
             <div class="seg" id="modeSeg" role="radiogroup" aria-label="Resize mode">
-              <span class="seg-ind" aria-hidden="true"></span>
+              <span class="seg-ind" aria-hidden="true"><span class="seg-ind-body"></span></span>
               <button type="button" role="radio" aria-checked="false" data-mode="fit" title="Scale inside the box, nothing cropped">
                 <svg class="ic" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-fit" /></svg><span>Fit</span>
               </button>
@@ -242,10 +242,11 @@
           <section class="sect">
             <div class="sect-head"><span class="flabel">Output</span><span class="sect-hint" id="formatLabel">Original format</span></div>
             <div class="fchips" role="group" aria-label="Output format">
-              <button type="button" class="fchip" data-format="original" title="Keep each file’s format">Original</button>
-              <button type="button" class="fchip" data-format="jpeg" title="Smallest · no transparency">JPEG</button>
-              <button type="button" class="fchip" data-format="png" title="Lossless · keeps transparency">PNG</button>
-              <button type="button" class="fchip" data-format="webp" title="Modern · small &amp; sharp">WebP</button>
+              <span class="fpill" aria-hidden="true"><span class="pill-body"></span><span class="pill-clip"><span class="pill-labels"><span>Original</span><span>JPEG</span><span>PNG</span><span>WebP</span></span></span></span>
+              <button type="button" class="fchip" data-format="original" title="Keep each file’s format"><span class="fchip-label">Original</span></button>
+              <button type="button" class="fchip" data-format="jpeg" title="Smallest · no transparency"><span class="fchip-label">JPEG</span></button>
+              <button type="button" class="fchip" data-format="png" title="Lossless · keeps transparency"><span class="fchip-label">PNG</span></button>
+              <button type="button" class="fchip" data-format="webp" title="Modern · small &amp; sharp"><span class="fchip-label">WebP</span></button>
             </div>
             <div class="fld" id="qualityField" data-when="quality">
               <div class="fld-head"><span class="flabel">Quality</span><span class="qval" id="qualityValue">85%</span></div>

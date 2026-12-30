@@ -1444,11 +1444,20 @@ html[data-theme="light"] .rail-btn .glyph-moon {
   left: 3px;
   width: calc((100% - 12px) / 3);
   border-radius: 7px;
+  transform: translateX(calc(var(--i) * (100% + 3px)));
+  transition: transform var(--move, 350ms) cubic-bezier(0.16, 1, 0.3, 1);
+  z-index: 0;
+  will-change: transform;
+}
+
+/* Pixel Pop + Comet Glide: the visible pill surface, stretched/popped via WAAPI */
+.side .seg-ind-body {
+  position: absolute;
+  inset: 0;
+  border-radius: 7px;
   background: var(--accent);
   box-shadow: 0 4px 10px -6px var(--accent-glow);
-  transform: translateX(calc(var(--i) * (100% + 3px)));
-  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), background 0.3s;
-  z-index: 0;
+  will-change: transform;
 }
 
 .side .seg button {
@@ -1555,19 +1564,24 @@ html[data-theme="light"] .rail-btn .glyph-moon {
   margin-top: 1px;
 }
 
-/* output format track — tactile keycaps */
+/* output format track — Pixel Pop + Comet Glide pill */
 
 .side .fchips {
+  --move: 280ms;
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-wrap: nowrap;
   gap: 3px;
-  padding: 3px 3px 6px;
+  padding: 3px;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--seg-bg);
 }
 
 .side .fchip {
+  position: relative;
+  z-index: 1;
   flex: 1;
   min-width: 0;
   height: 27px;
@@ -1580,16 +1594,12 @@ html[data-theme="light"] .rail-btn .glyph-moon {
   font-size: 11px;
   font-weight: 620;
   white-space: nowrap;
-  transform: translateY(0) scale(1);
-  box-shadow:
-    0 0 0 0 transparent,
-    0 0 0 0 transparent,
-    inset 0 1px 0 rgba(255, 255, 255, 0);
+  cursor: pointer;
   transition:
-    transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1),
-    box-shadow 0.18s cubic-bezier(0.2, 0.8, 0.2, 1),
+    color 0.14s ease,
     background 0.14s ease,
-    color 0.14s ease;
+    transform 0.15s ease,
+    opacity 0.15s ease;
   will-change: transform;
 }
 
@@ -1600,24 +1610,111 @@ html[data-theme="light"] .rail-btn .glyph-moon {
 }
 
 .side .fchip.is-active {
-  background: var(--accent);
+  background: transparent;
   color: var(--accent-ink);
-  transform: translateY(-1px) scale(1);
-  box-shadow:
-    0 4px 0 0 var(--accent-2),
-    0 9px 14px -5px var(--accent-glow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+/* The pill carries its own label copy; the button's copy hides underneath. */
+.side .fchip.is-active .fchip-label {
+  opacity: 0;
 }
 
 .side .fchip:active {
-  transform: translateY(0) scale(0.98);
+  transform: scale(0.97);
 }
 
-.side .fchip.is-active:active {
-  box-shadow:
-    0 1px 0 0 var(--accent-2),
-    0 2px 4px -2px var(--accent-glow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+/* Pixel Pop + Comet Glide: shared pill, labels, landing burst (output + mode) */
+
+.side .fchip-label {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.side .fchip:focus-visible {
+  z-index: 6;
+}
+
+.side .fpill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  border-radius: 7px;
+  pointer-events: none;
+  transition: transform var(--move) cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+.side .pill-body {
+  position: absolute;
+  inset: 0;
+  border-radius: 7px;
+  background: var(--accent);
+  box-shadow: 0 4px 10px -6px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  will-change: transform;
+}
+
+.side .pill-clip {
+  position: absolute;
+  inset: 0;
+  border-radius: 7px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.side .pill-labels {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  transition: transform var(--move) cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+.side .pill-labels span {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent-ink);
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 620;
+  white-space: nowrap;
+}
+
+.side .fchips.no-anim .fpill,
+.side .fchips.no-anim .pill-labels {
+  transition: none !important;
+}
+
+.side .pop-ring {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--accent);
+  border-radius: 7px;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.side .px {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 1px;
+  background: var(--accent);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
 }
 
 /* quality */

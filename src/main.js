@@ -480,66 +480,193 @@ function presetOptionsHTML(custom = []) {
     .join("")}`;
 }
 
-/* Output format keycaps: the chosen key presses down, then springs back up. */
+/* Pixel Pop + Comet Glide, shared by the output chips and the mode switch:
+   a pill glides to the new selection (timing scales with distance), stretches
+   with its speed, then lands with a soft pop, a pulse ring, and stray pixels. */
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+const PIXEL_DIRS = [
+  [-1, -0.7],
+  [1, -0.9],
+  [-0.8, 0.8],
+  [0.9, 0.6],
+];
+const PX_EASE = "cubic-bezier(0.16, 1, 0.3, 1)";
+const pixelMoveMs = (dist) => Math.min(560, 280 + 120 * Math.max(0, dist - 1));
 
-function animateFormatKeycap(prevBtn, nextBtn) {
-  if (reduceMotion.matches || typeof nextBtn.animate !== "function") return;
+function cancelBtnFx(btn) {
+  if (!btn) return;
+  btn.getAnimations?.().forEach((a) => a.cancel());
+  btn.querySelectorAll?.(".pop-ring, .px").forEach((el) => el.getAnimations?.().forEach((a) => a.cancel()));
+}
 
-  const cs = getComputedStyle(nextBtn);
-  const accent2 = cs.getPropertyValue("--accent-2").trim() || "#14a67d";
-  const glow = cs.getPropertyValue("--accent-glow").trim() || "rgba(0, 0, 0, 0.2)";
-  const pressedShadow = `0 1px 0 0 ${accent2}, 0 2px 4px -2px ${glow}, inset 0 1px 0 rgba(255, 255, 255, 0.22)`;
-  const restShadow = `0 4px 0 0 ${accent2}, 0 9px 14px -5px ${glow}, inset 0 1px 0 rgba(255, 255, 255, 0.3)`;
-  const cancelKeycap = (btn) => {
-    if (typeof btn.getAnimations !== "function") return;
-    btn.getAnimations().forEach((a) => {
-      if (a.id === "keycap") a.cancel();
+function landingBurst(btn, delayMs) {
+  if (reduceMotion.matches || typeof btn.animate !== "function") return;
+  btn.querySelector(".pop-ring")?.animate(
+    [
+      { opacity: 0.75, transform: "scale(0.85)" },
+      { opacity: 0, transform: "scale(1.5)" },
+    ],
+    { duration: 420, delay: delayMs, easing: "cubic-bezier(0.22, 0.8, 0.28, 1)" }
+  );
+  btn.querySelectorAll(".px").forEach((px, i) => {
+    const [dx, dy] = PIXEL_DIRS[i % PIXEL_DIRS.length];
+    px.animate(
+      [
+        { opacity: 1, transform: "translate(-50%, -50%) scale(1)" },
+        {
+          opacity: 0,
+          transform: `translate(calc(-50% + ${dx * 17}px), calc(-50% + ${dy * 13}px)) scale(0.35)`,
+        },
+      ],
+      { duration: 380, delay: delayMs + i * 22, easing: "cubic-bezier(0.22, 0.8, 0.28, 1)" }
+    );
+  });
+}
+
+function pillBodyPop(body, dist, moveMs, forward) {
+  if (!body || reduceMotion.matches || typeof body.animate !== "function") return;
+  body.style.transformOrigin = forward ? "0% 50%" : "100% 50%";
+  body.getAnimations?.().forEach((a) => a.cancel());
+  const stretch = 1 + 0.035 * dist;
+  body.animate(
+    [
+      { transform: "scale(1, 1)" },
+      { transform: `scale(${stretch}, 0.97)`, offset: 0.3 },
+      { transform: `scale(${1 + (stretch - 1) * 0.45}, 0.99)`, offset: 0.55 },
+      { transform: "scale(1.03, 1.05)", offset: 0.8 },
+      { transform: "scale(1.008, 1.01)", offset: 0.92 },
+      { transform: "scale(1, 1)" },
+    ],
+    { duration: moveMs, easing: PX_EASE }
+  );
+}
+
+function shrinkBtn(btn) {
+  if (!btn || reduceMotion.matches || typeof btn.animate !== "function") return;
+  cancelBtnFx(btn);
+  btn.animate(
+    [{ transform: "scale(1)" }, { transform: "scale(0.97)" }, { transform: "scale(1)" }],
+    { duration: 240, easing: "cubic-bezier(0.22, 0.9, 0.28, 1)" }
+  );
+}
+
+function decoratePixelFx() {
+  els.app.querySelectorAll(".fchip, #modeSeg button[data-mode]").forEach((btn) => {
+    if (btn.querySelector(".pop-ring")) return;
+    const ring = document.createElement("span");
+    ring.className = "pop-ring";
+    ring.setAttribute("aria-hidden", "true");
+    btn.prepend(ring);
+    for (let i = 0; i < 4; i++) {
+      const px = document.createElement("span");
+      px.className = "px";
+      px.setAttribute("aria-hidden", "true");
+      btn.append(px);
+    }
+  });
+}
+
+/* Output chips: the pill carries duplicated labels, counter-translated so
+   each word stays pinned to its chip while the pill travels. */
+const formatTrack = () => els.app.querySelector(".side .fchips");
+
+function layoutFormatPill(snap) {
+  const track = formatTrack();
+  if (!track) return;
+  const pill = track.querySelector(".fpill");
+  const labels = track.querySelector(".pill-labels");
+  const body = track.querySelector(".pill-body");
+  const btns = Array.from(track.querySelectorAll(".fchip"));
+  const idx = btns.findIndex((b) => b.dataset.format === state.settings.format);
+  if (!pill || idx < 0) return;
+
+  if (snap) {
+    track.classList.add("no-anim");
+    pill.getAnimations?.().forEach((a) => a.cancel());
+    labels?.getAnimations?.().forEach((a) => a.cancel());
+    body?.getAnimations?.().forEach((a) => a.cancel());
+  }
+
+  const tRect = track.getBoundingClientRect();
+  const r = btns[idx].getBoundingClientRect();
+  const x = r.left - tRect.left - track.clientLeft;
+  const y = r.top - tRect.top - track.clientTop;
+  pill.style.width = `${r.width}px`;
+  pill.style.height = `${r.height}px`;
+  pill.style.transform = `translate(${x}px, ${y}px)`;
+
+  if (labels) {
+    btns.forEach((b, i) => {
+      const label = labels.children[i];
+      if (!label) return;
+      const lr = b.getBoundingClientRect();
+      label.style.width = `${lr.width}px`;
+      label.style.height = `${lr.height}px`;
+      label.style.transform = `translate(${lr.left - tRect.left - track.clientLeft}px, ${
+        lr.top - tRect.top - track.clientTop
+      }px)`;
     });
+    labels.style.transform = `translate(${-x}px, ${-y}px)`;
+  }
+
+  if (snap) {
+    void track.offsetWidth;
+    track.classList.remove("no-anim");
+  }
+}
+
+function animateFormatPixelComet(prevBtn, nextBtn) {
+  const track = formatTrack();
+  if (!track) return;
+  const btns = Array.from(track.querySelectorAll(".fchip"));
+  const prevIdx = btns.indexOf(prevBtn);
+  const nextIdx = btns.indexOf(nextBtn);
+  if (prevIdx < 0 || nextIdx < 0) return;
+  const dist = Math.abs(nextIdx - prevIdx);
+  const moveMs = pixelMoveMs(dist);
+  track.style.setProperty("--move", `${moveMs}ms`);
+  layoutFormatPill(false);
+  pillBodyPop(track.querySelector(".pill-body"), dist, moveMs, nextIdx > prevIdx);
+  shrinkBtn(prevBtn);
+  cancelBtnFx(nextBtn);
+  landingBurst(nextBtn, moveMs * 0.8);
+}
+
+/* Mode switch: the existing sliding indicator gets the same treatment. */
+function animateModePixelComet(prevBtn, nextBtn, prevIdx, nextIdx, seg) {
+  const dist = Math.abs(nextIdx - prevIdx);
+  const moveMs = pixelMoveMs(dist);
+  seg.style.setProperty("--move", `${moveMs}ms`);
+  if (reduceMotion.matches) return;
+  // Flip the label colour only as the pill arrives underneath it.
+  nextBtn.style.transitionDelay = `${moveMs * 0.5}ms`;
+  setTimeout(() => {
+    nextBtn.style.transitionDelay = "";
+  }, moveMs + 300);
+  pillBodyPop(seg.querySelector(".seg-ind-body"), dist, moveMs, nextIdx > prevIdx);
+  shrinkBtn(prevBtn);
+  cancelBtnFx(nextBtn);
+  landingBurst(nextBtn, moveMs * 0.8);
+}
+
+function setupFormatPillTracking() {
+  layoutFormatPill(true);
+  const track = formatTrack();
+  if (!track) return;
+  let lastW = track.clientWidth;
+  const snap = () => {
+    const w = track.clientWidth;
+    if (!w || w === lastW) return;
+    lastW = w;
+    layoutFormatPill(true);
   };
-
-  // Let the old key drop back to neutral.
-  const oldCS = getComputedStyle(prevBtn);
-  const oldT = oldCS.transform;
-  const oldS = oldCS.boxShadow;
-  cancelKeycap(prevBtn);
-  prevBtn.animate(
-    [
-      {
-        transform: oldT && oldT !== "none" ? oldT : "translateY(-1px) scale(1)",
-        boxShadow: oldS && oldS !== "none" ? oldS : restShadow,
-      },
-      {
-        transform: "translateY(0px) scale(1)",
-        boxShadow:
-          "0 0 0 0 transparent, 0 0 0 0 transparent, inset 0 1px 0 rgba(255, 255, 255, 0)",
-      },
-    ],
-    { duration: 200, easing: "cubic-bezier(0.22, 0.8, 0.28, 1)", id: "keycap" }
-  );
-
-  // Press the new key in, then spring it up onto its lip.
-  cancelKeycap(nextBtn);
-  nextBtn.animate(
-    [
-      {
-        transform: "translateY(0px) scale(1)",
-        boxShadow: pressedShadow,
-        easing: "cubic-bezier(0.4, 0, 1, 1)",
-      },
-      {
-        offset: 0.42,
-        transform: "translateY(2px) scale(0.975)",
-        boxShadow: pressedShadow,
-        easing: "cubic-bezier(0.34, 1.56, 0.64, 1)",
-      },
-      {
-        transform: "translateY(-1px) scale(1)",
-        boxShadow: restShadow,
-      },
-    ],
-    { duration: 300, id: "keycap" }
-  );
+  if (typeof ResizeObserver !== "undefined") {
+    new ResizeObserver(snap).observe(track);
+  } else {
+    window.addEventListener("resize", snap);
+  }
+  if (document.fonts?.ready) document.fonts.ready.then(() => layoutFormatPill(true));
+  window.addEventListener("load", () => layoutFormatPill(true));
 }
 
 function syncControls() {
@@ -597,18 +724,29 @@ function syncControls() {
     els.deletePreset.setAttribute("aria-label", "Delete this custom preset");
   }
 
-  els.app.querySelectorAll("button[data-mode]").forEach((btn) => {
+  const modeBtns = Array.from(els.app.querySelectorAll("#modeSeg button[data-mode]"));
+  let prevModeBtn = null;
+  let nextModeBtn = null;
+  let prevModeIdx = -1;
+  modeBtns.forEach((btn, i) => {
     const active = btn.dataset.mode === s.mode;
+    if (active && !btn.classList.contains("is-active")) nextModeBtn = btn;
+    if (!active && btn.classList.contains("is-active")) {
+      prevModeBtn = btn;
+      prevModeIdx = i;
+    }
     btn.classList.toggle("is-active", active);
     btn.setAttribute("aria-checked", active ? "true" : "false");
   });
   const modeSeg = els.app.querySelector("#modeSeg");
   if (modeSeg) {
-    const btns = Array.from(modeSeg.querySelectorAll("button[data-mode]"));
-    const idx = btns.findIndex((b) => b.dataset.mode === s.mode);
+    const idx = modeBtns.findIndex((b) => b.dataset.mode === s.mode);
     if (idx >= 0) {
+      if (prevModeBtn && nextModeBtn) {
+        animateModePixelComet(prevModeBtn, nextModeBtn, prevModeIdx, idx, modeSeg);
+      }
       modeSeg.style.setProperty("--i", String(idx));
-      modeSeg.style.setProperty("--n", String(btns.length));
+      modeSeg.style.setProperty("--n", String(modeBtns.length));
     }
   }
 
@@ -621,7 +759,7 @@ function syncControls() {
     btn.classList.toggle("is-active", active);
     btn.setAttribute("aria-pressed", active ? "true" : "false");
   });
-  if (prevFormatBtn && nextFormatBtn) animateFormatKeycap(prevFormatBtn, nextFormatBtn);
+  if (prevFormatBtn && nextFormatBtn) animateFormatPixelComet(prevFormatBtn, nextFormatBtn);
 
   els.app.querySelectorAll(".zoom-seg [data-zoom]").forEach((btn) => {
     const active = btn.dataset.zoom === state.view.zoom;
@@ -2254,8 +2392,10 @@ function init() {
   });
   els.qualityRange.addEventListener("focusout", () => setTimeout(syncControls, 0));
 
+  decoratePixelFx();
   window.addEventListener("keydown", onGlobalKeydown);
   renderAll();
+  setupFormatPillTracking();
 }
 
 if (document.readyState === "loading") {
