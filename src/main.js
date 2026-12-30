@@ -271,11 +271,6 @@ function setSetting(key, value) {
   }
 }
 
-function resetSettings() {
-  state.settings = { ...DEFAULT_SETTINGS };
-  els.outputDir.value = "";
-}
-
 function applyPreset(preset) {
   if (!preset) return;
   const s = state.settings;
@@ -1855,11 +1850,6 @@ function handleAppClick(e) {
       return;
     case "checkUpdates":
       openUpdateDialog();
-      return;
-    case "reset":
-      resetSettings();
-      renderAll();
-      toast("Settings reset to defaults", "info");
       return;
     case "newPreset":
       openPresetModal();
