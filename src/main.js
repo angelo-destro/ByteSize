@@ -482,21 +482,15 @@ function presetOptionsHTML(custom = []) {
 
 /* Pixel Pop + Comet Glide, shared by the output chips and the mode switch:
    a pill glides to the new selection (timing scales with distance), stretches
-   with its speed, then lands with a soft pop, a pulse ring, and stray pixels. */
+   slightly with its speed, then lands with a soft pop and a pulse ring. */
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-const PIXEL_DIRS = [
-  [-1, -0.7],
-  [1, -0.9],
-  [-0.8, 0.8],
-  [0.9, 0.6],
-];
-const PX_EASE = "cubic-bezier(0.16, 1, 0.3, 1)";
-const pixelMoveMs = (dist) => Math.min(560, 280 + 120 * Math.max(0, dist - 1));
+const PX_EASE = "cubic-bezier(0.33, 1, 0.68, 1)";
+const pixelMoveMs = (dist) => Math.min(680, 340 + 140 * Math.max(0, dist - 1));
 
 function cancelBtnFx(btn) {
   if (!btn) return;
   btn.getAnimations?.().forEach((a) => a.cancel());
-  btn.querySelectorAll?.(".pop-ring, .px").forEach((el) => el.getAnimations?.().forEach((a) => a.cancel()));
+  btn.querySelectorAll?.(".pop-ring").forEach((el) => el.getAnimations?.().forEach((a) => a.cancel()));
 }
 
 function landingBurst(btn, delayMs) {
@@ -508,26 +502,13 @@ function landingBurst(btn, delayMs) {
     ],
     { duration: 420, delay: delayMs, easing: "cubic-bezier(0.22, 0.8, 0.28, 1)" }
   );
-  btn.querySelectorAll(".px").forEach((px, i) => {
-    const [dx, dy] = PIXEL_DIRS[i % PIXEL_DIRS.length];
-    px.animate(
-      [
-        { opacity: 1, transform: "translate(-50%, -50%) scale(1)" },
-        {
-          opacity: 0,
-          transform: `translate(calc(-50% + ${dx * 17}px), calc(-50% + ${dy * 13}px)) scale(0.35)`,
-        },
-      ],
-      { duration: 380, delay: delayMs + i * 22, easing: "cubic-bezier(0.22, 0.8, 0.28, 1)" }
-    );
-  });
 }
 
 function pillBodyPop(body, dist, moveMs, forward) {
   if (!body || reduceMotion.matches || typeof body.animate !== "function") return;
   body.style.transformOrigin = forward ? "0% 50%" : "100% 50%";
   body.getAnimations?.().forEach((a) => a.cancel());
-  const stretch = 1 + 0.035 * dist;
+  const stretch = 1 + 0.025 * dist;
   body.animate(
     [
       { transform: "scale(1, 1)" },
@@ -557,12 +538,6 @@ function decoratePixelFx() {
     ring.className = "pop-ring";
     ring.setAttribute("aria-hidden", "true");
     btn.prepend(ring);
-    for (let i = 0; i < 4; i++) {
-      const px = document.createElement("span");
-      px.className = "px";
-      px.setAttribute("aria-hidden", "true");
-      btn.append(px);
-    }
   });
 }
 
