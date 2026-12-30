@@ -484,8 +484,8 @@ function presetOptionsHTML(custom = []) {
    a pill glides to the new selection (timing scales with distance), stretches
    slightly with its speed, then lands with a soft pop and a pulse ring. */
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-const PX_EASE = "cubic-bezier(0.33, 1, 0.68, 1)";
-const pixelMoveMs = (dist) => Math.min(680, 340 + 140 * Math.max(0, dist - 1));
+const PX_EASE = "cubic-bezier(0.16, 1, 0.3, 1)";
+const pixelMoveMs = (dist) => Math.min(560, 300 + 110 * Math.max(0, dist - 1));
 
 function cancelBtnFx(btn) {
   if (!btn) return;
