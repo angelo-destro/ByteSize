@@ -8,7 +8,7 @@ When you have changed files, do the following before replying to the user. Skip 
 3. Commit the intended files with a short, descriptive message, for example `Remove Live button from preview sync chip`.
 4. Push to main with git push origin main. If the push is rejected, run git fetch and, if the branches have diverged, stop and ask.
 5. Run git fetch origin, then verify that git rev-list --left-right --count main...origin/main shows 0 and 0.
-6. Update the Graphify knowledge graph so it matches the latest commit: run `graphify update .` after every change or commit (the tracked `.githooks/pre-commit` hook runs it automatically when `core.hooksPath` is set to `.githooks`; verify it ran). Because `graphify update` is code-only, also run the semantic `/graphify . --update` flow in your AI assistant when docs, README, AGENTS.md, HTML/CSS, or images changed. Never stage or commit `graphify-out/` (it is gitignored).
+6. The Graphify knowledge graph in `graphify-out/` is local and gitignored (not committed, so it never goes stale in the repo — it just isn't there on a fresh clone). Run `graphify hook install` once per clone so a post-commit hook rebuilds it after every commit (code files); run `graphify update` manually after doc changes or before a code review that needs a current graph.
 7. Do not wait for or check GitHub Actions after routine pushes. The Windows installer workflow is manual-only (`workflow_dispatch`); only look up a run when the user asks or a workflow was actually triggered.
 8. Report back in plain language with the commit hash, what changed, the test results, and any pre-existing uncommitted changes you left alone (include a CI link only when a run happened).
 
