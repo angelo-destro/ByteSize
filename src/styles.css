@@ -1810,34 +1810,6 @@ html[data-theme="light"] .deck-resize .kbd {
   display: inline-block;
 }
 
-.deck-clear {
-  flex: none;
-  width: 40px;
-  height: 40px;
-  display: grid;
-  place-items: center;
-  border-radius: 10px;
-  border: 0;
-  background: var(--chip-bg);
-  color: var(--muted);
-  transition: background 0.18s, color 0.18s, opacity 0.18s;
-}
-
-.deck-clear:hover:not(:disabled) {
-  color: var(--ink);
-  background: color-mix(in srgb, var(--ink) 8%, transparent);
-}
-
-.deck-clear:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.deck-clear .ic {
-  width: 15px;
-  height: 15px;
-}
-
 /* --------------------------------------------------------- shared keys ---- */
 
 .kbd,

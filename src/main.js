@@ -148,7 +148,6 @@ const els = {
   outputDir: $("outputDir"),
   resizeBtn: $("resizeBtn"),
   actionLabel: $("actionLabel"),
-  clearBtn: $("clearBtn"),
   toasts: $("toasts"),
   deckPalette: $("deckPalette"),
   dpInput: $("dpInput"),
