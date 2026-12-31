@@ -2900,6 +2900,177 @@ html[data-theme="dark"] .bs-logo-light {
   padding-top: 20px;
 }
 
+/* Mockup-parity pass: header scale, solid inputs/buttons, boxed switch, pill formats */
+#app {
+  --input: #202329;
+  grid-template-rows: 52px minmax(0, 1fr);
+}
+
+html[data-theme="light"] #app {
+  --input: #ffffff;
+}
+
+#app .brand .bs-logo {
+  width: 32px;
+  height: 32px;
+}
+
+#app .brand-name {
+  font-size: 17px;
+  font-weight: 800;
+}
+
+#app .brand-ver {
+  font-size: 10.5px;
+  padding: 2px 7px;
+  border-radius: 99px;
+}
+
+#app .btn {
+  border-radius: 2px;
+}
+
+#app .btn-primary {
+  background: var(--accent);
+  box-shadow: none;
+}
+
+#app .btn-primary:hover:not(:disabled) {
+  box-shadow: none;
+}
+
+#app .btn-ghost {
+  background: var(--input);
+  border-color: var(--line-strong);
+}
+
+#app .queue-drop .btn {
+  height: 34px;
+  padding: 0 13px;
+  font-size: 13px;
+  font-weight: 600;
+  gap: 6px;
+}
+
+#app .telemetry.summary {
+  margin: 14px 14px 0;
+  padding: 13px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  background: var(--surface-2);
+}
+
+#app .side .inp {
+  background: var(--input);
+  border-color: var(--line-strong);
+  border-radius: 2px;
+}
+
+#app .dimtag {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  padding: 2px 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+#app .side .seg {
+  background: var(--input);
+  border-color: var(--line-strong);
+  border-radius: 2px;
+}
+
+#app .side .seg button {
+  height: 34px;
+  border-radius: 2px;
+}
+
+#app .side .seg-ind,
+#app .side .seg-ind-body {
+  border-radius: 2px;
+}
+
+#app .side .seg-ind-body {
+  box-shadow: none;
+}
+
+#app .side .sw-row {
+  background: var(--input);
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  padding: 10px 12px;
+}
+
+#app .side input.sw {
+  width: 42px;
+  height: 24px;
+}
+
+#app .side input.sw::after {
+  width: 18px;
+  height: 18px;
+  top: 2px;
+  left: 2px;
+}
+
+#app .side input.sw:checked::after {
+  transform: translateX(20px);
+}
+
+#app .side .fchips {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+#app .side .fchip {
+  flex: none;
+  height: auto;
+  padding: 7px 13px;
+  border-radius: 99px;
+  border: 1px solid var(--line-strong);
+  background: var(--input);
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+#app .side .fchip:hover:not(.is-active) {
+  background: var(--input);
+  color: var(--ink);
+  border-color: var(--accent);
+}
+
+#app .side .fchip.is-active {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: transparent;
+}
+
+#app .side .fchip.is-active .fchip-label {
+  opacity: 1;
+}
+
+#app .side .fpill {
+  display: none;
+}
+
+#app .deck-resize {
+  height: 52px;
+  border-radius: 2px;
+  font-size: 15px;
+  font-weight: 700;
+  box-shadow: none;
+}
+
+#app .deck-resize:hover:not(:disabled) {
+  box-shadow: none;
+}
+
 #app .film-hint {
   display: none;
 }
