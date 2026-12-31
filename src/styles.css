@@ -936,12 +936,13 @@ html[data-theme="light"] .rail-btn .glyph-moon {
 }
 
 .film .qi-top {
-  display: block;
-  min-width: 0;
+  display: contents;
 }
 
 .film .qi-name {
   display: block;
+  order: 1;
+  flex: none;
   font-size: 12px;
   font-weight: 620;
   letter-spacing: 0;
@@ -951,6 +952,7 @@ html[data-theme="light"] .rail-btn .glyph-moon {
 
 .film .qi-dims {
   display: block;
+  order: 2;
   font-family: var(--font-mono);
   font-size: 10.5px;
   font-weight: 500;
@@ -1021,10 +1023,10 @@ html[data-theme="light"] .rail-btn .glyph-moon {
 }
 
 .film .qi-chip {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  z-index: 2;
+  position: static;
+  order: 3;
+  align-self: flex-start;
+  margin-top: 2px;
   height: 14px;
   padding: 0 4px;
   gap: 2px;
