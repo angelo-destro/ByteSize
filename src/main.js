@@ -885,9 +885,9 @@ function renderQueue() {
   } else {
     html = state.items.map((it, i) => queueItemHTML(it, i, it.id === state.view.selectedId)).join("");
   }
-  const scrollLeft = els.filmList.scrollLeft;
+  const scrollTop = els.filmList.scrollTop;
   els.filmList.innerHTML = html;
-  els.filmList.scrollLeft = scrollLeft;
+  els.filmList.scrollTop = scrollTop;
 }
 
 let lastStageId = null;
