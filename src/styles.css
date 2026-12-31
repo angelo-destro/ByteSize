@@ -472,7 +472,6 @@ html[data-theme="light"] .rail-btn .glyph-moon {
 .center-crop:disabled {
   opacity: 0.42;
   cursor: default;
-  text-decoration: line-through;
 }
 
 .zoom-seg {

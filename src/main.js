@@ -1005,9 +1005,10 @@ function renderStage() {
   els.pvFrame.dataset.pan = canPan ? "1" : "0";
   els.pvFrame.title = canPan ? "Drag to reposition the crop · double-click to center" : "";
   els.centerCrop.hidden = !canPan;
-  els.centerCrop.disabled = !canPan || centered || state.resizing;
-  els.centerCrop.title = centered ? "Crop is centered" : "Re-center crop (or double-click the preview)";
-  els.centerCrop.setAttribute("aria-label", centered ? "Crop is centered" : "Re-center crop");
+  els.centerCrop.disabled = s.mode !== "fill" || state.resizing;
+  els.centerCrop.title =
+    s.mode !== "fill" ? "Center crop is available in Crop mode" : "Re-center crop (or double-click the preview)";
+  els.centerCrop.setAttribute("aria-label", s.mode !== "fill" ? "Center crop (Crop mode only)" : "Re-center crop");
   els.pvPanHint.hidden = !(canPan && centered && !state.resizing);
 
   const busy = item.status === "working" || (state.resizing && item.status === "queued");
