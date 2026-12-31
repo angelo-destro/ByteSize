@@ -141,7 +141,6 @@ const els = {
   noUpscale: $("noUpscale"),
   limitNote: $("limitNote"),
   limitNoteText: $("limitNoteText"),
-  formatLabel: $("formatLabel"),
   qualityField: $("qualityField"),
   qualityRange: $("qualityRange"),
   qualityValue: $("qualityValue"),
@@ -675,7 +674,6 @@ function syncControls() {
   els.qualityRange.style.setProperty("--pct", (((s.quality - 10) / 90) * 100).toFixed(1) + "%");
   els.qualityValue.textContent = `${s.quality}%`;
   els.qualityField.classList.toggle("is-dimmed", s.format === "png");
-  els.formatLabel.textContent = FORMAT_LABEL[s.format] || s.format;
 
   const sig = state.customPresets.map((p) => `${p.id}:${p.label}:${p.w}:${p.h}`).join("|");
   if (sig !== presetSig) {
