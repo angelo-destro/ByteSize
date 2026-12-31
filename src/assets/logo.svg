@@ -1,19 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="ByteSize">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="ByteSize">
   <defs>
-    <linearGradient id="tile" gradientUnits="userSpaceOnUse" x1="48" y1="34" x2="212" y2="226">
-      <stop offset="0" stop-color="#12815E"/>
-      <stop offset="0.55" stop-color="#0B6E4F"/>
-      <stop offset="1" stop-color="#07563F"/>
+    <linearGradient id="ev-g" gradientUnits="userSpaceOnUse" x1="34" y1="46" x2="182" y2="194">
+      <stop offset="0" stop-color="#12a879"/>
+      <stop offset="1" stop-color="#0b7b84"/>
     </linearGradient>
-    <mask id="bite" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256">
-      <rect width="256" height="256" fill="#fff"/>
-      <circle cx="232" cy="40" r="58" fill="#000"/>
-      <circle cx="168" cy="10" r="28" fill="#000"/>
+    <mask id="ev-m" maskUnits="userSpaceOnUse" x="0" y="0" width="240" height="240">
+      <rect width="240" height="240" fill="#fff"/>
+      <circle cx="188" cy="62" r="36" fill="#000"/>
+      <circle cx="152" cy="36" r="24" fill="#000"/>
     </mask>
   </defs>
-  <rect x="20" y="24" width="200" height="204" rx="48" fill="url(#tile)" mask="url(#bite)"/>
-  <g fill="#F7FAF5">
-    <circle cx="80" cy="86" r="20"/>
-    <path d="M48 184 L98 132 L120 156 L142 130 L176 184 Z" stroke="#F7FAF5" stroke-width="16" stroke-linejoin="round"/>
+  <!-- Evergreen Line: emerald-to-teal bitten picture square with a line-art sun and ridge -->
+  <g transform="translate(120 120) scale(1.16) translate(-108 -120)">
+    <rect x="34" y="46" width="148" height="148" rx="34" fill="url(#ev-g)" mask="url(#ev-m)"/>
+    <circle cx="86" cy="90" r="15" fill="none" stroke="#ffffff" stroke-width="13"/>
+    <path d="M54 164 L92 117 L114 143 L132 125 L162 164" fill="none" stroke="#ffffff" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
 </svg>
