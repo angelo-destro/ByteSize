@@ -22,8 +22,8 @@ body {
   --canvas: #181a1f;
   --surface: #15171b;
   --surface-2: #1c1f24;
-  --top: rgba(13, 14, 17, 0.92);
-  --rail: rgba(13, 14, 17, 0.85);
+  --top: #15171b;
+  --rail: #15171b;
   --side: var(--rail);
   --film: rgba(13, 14, 17, 0.85);
   --ink: #f2f3f5;
@@ -369,12 +369,14 @@ html[data-theme="light"] .rail-btn .glyph-moon {
 
 .canvas-head {
   flex: none;
-  min-height: 50px;
+  min-height: 52px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 8px 18px;
+  padding: 10px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
 }
 
 .ch-left {
@@ -386,7 +388,7 @@ html[data-theme="light"] .rail-btn .glyph-moon {
 
 .ch-left b {
   font-size: 14px;
-  font-weight: 620;
+  font-weight: 700;
   letter-spacing: -0.01em;
   color: var(--ink);
   white-space: nowrap;
@@ -396,7 +398,7 @@ html[data-theme="light"] .rail-btn .glyph-moon {
 
 .ch-meta {
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 500;
   color: var(--muted);
   white-space: nowrap;
@@ -2726,8 +2728,8 @@ html[data-theme="light"] #app {
   --canvas: #f9faf7;
   --surface: #f3f6f0;
   --surface-2: #e7ede3;
-  --top: rgba(243, 246, 240, 0.9);
-  --rail: rgba(231, 237, 227, 0.82);
+  --top: #f3f6f0;
+  --rail: #f3f6f0;
   --side: var(--rail);
   --film: rgba(243, 246, 240, 0.88);
   --ink: #14201a;
