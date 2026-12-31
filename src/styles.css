@@ -3057,19 +3057,21 @@ html[data-theme="light"] #app {
   border: 0;
   padding: 0;
   gap: 7px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 #app .side .fchip {
-  flex: none;
+  flex: 1;
+  min-width: 0;
   height: auto;
-  padding: 7px 13px;
-  border-radius: 99px;
+  padding: 9px 4px;
+  border-radius: 2px;
   border: 1px solid var(--line-strong);
   background: var(--input);
   color: var(--muted);
   font-size: 12.5px;
   font-weight: 600;
+  text-align: center;
 }
 
 #app .side .fchip:hover:not(.is-active) {
