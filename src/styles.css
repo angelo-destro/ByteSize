@@ -3110,6 +3110,11 @@ html[data-theme="light"] #app {
   box-shadow: none !important;
 }
 
+#app .side .seg-ind {
+  box-shadow: none !important;
+  background: var(--accent);
+}
+
 #app .side .sw-row {
   background: var(--input);
   border: 1px solid var(--line-strong);
