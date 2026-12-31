@@ -2903,6 +2903,15 @@ html[data-theme="dark"] .bs-logo-light {
   padding-top: 20px;
 }
 
+#app .film-clear {
+  margin-left: auto;
+}
+
+#app .film-clear:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+  color: var(--danger);
+}
+
 #app .canvas-slot {
   background-color: var(--canvas);
   background-image:
