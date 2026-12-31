@@ -2945,6 +2945,13 @@ html[data-theme="dark"] .bs-logo-light {
   display: none;
 }
 
+#app .queue-utility-row {
+  flex: none;
+  display: flex;
+  gap: 6px;
+  padding-top: 2px;
+}
+
 #app .flabel {
   text-transform: uppercase;
   letter-spacing: 0.08em;
