@@ -2912,6 +2912,11 @@ html[data-theme="dark"] .bs-logo-light {
   color: var(--danger);
 }
 
+#app .flabel {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
 #app .canvas-slot {
   background-color: var(--canvas);
   background-image:
