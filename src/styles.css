@@ -2945,6 +2945,16 @@ html[data-theme="dark"] .bs-logo-light {
   display: none;
 }
 
+#app .film .qempty {
+  flex-direction: column;
+  gap: 12px;
+  text-align: center;
+}
+
+#app .qempty .qe-txt {
+  text-align: center;
+}
+
 #app .queue-utility-row {
   flex: none;
   display: flex;
