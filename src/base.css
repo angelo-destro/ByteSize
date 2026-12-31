@@ -66,7 +66,7 @@ h4 {
 }
 
 ::selection {
-  background: var(--accent, #2bd3a1);
+  background: var(--accent-fill, var(--accent, #2bd3a1));
   color: var(--accent-ink, #04231a);
 }
 
@@ -229,7 +229,7 @@ kbd {
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  background: linear-gradient(135deg, var(--accent-fill, var(--accent)), var(--accent-2));
   color: var(--accent-ink);
   box-shadow: 0 8px 20px -8px rgba(18, 168, 121, 0.65);
 }
@@ -526,7 +526,7 @@ label.sw-row {
   left: 4px;
   width: calc((100% - 8px) / var(--n));
   border-radius: var(--seg-r, 8px);
-  background: var(--seg-ind-bg, linear-gradient(135deg, var(--accent), var(--accent-2)));
+  background: var(--seg-ind-bg, linear-gradient(135deg, var(--accent-fill, var(--accent)), var(--accent-2)));
   box-shadow: var(--seg-shadow, 0 5px 14px -6px rgba(18, 168, 121, 0.55));
   transform: translateX(calc(var(--i) * 100%));
   transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), background 0.3s;
@@ -1224,7 +1224,7 @@ label.sw-row {
 
 .pv-tag-a {
   right: 10px;
-  background: color-mix(in srgb, var(--accent) 90%, #04140f);
+  background: color-mix(in srgb, var(--accent-fill, var(--accent)) 90%, #04140f);
   color: var(--accent-ink);
 }
 
