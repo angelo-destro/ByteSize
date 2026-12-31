@@ -2916,6 +2916,16 @@ html[data-theme="dark"] .bs-logo-light {
   display: inline-flex !important;
 }
 
+#app .bs-toasts {
+  position: absolute;
+  top: 14px;
+  bottom: auto;
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  align-items: center;
+}
+
 #app .flabel {
   text-transform: uppercase;
   letter-spacing: 0.08em;
