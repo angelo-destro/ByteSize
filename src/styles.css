@@ -360,8 +360,8 @@ html[data-theme="light"] .rail-btn .glyph-moon {
   min-height: 0;
   background-color: var(--canvas);
   background-image:
-    radial-gradient(700px 460px at 50% 44%, rgba(0, 0, 0, 0.5), transparent 70%),
-    radial-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1px);
+    radial-gradient(620px 420px at 50% 44%, rgba(0, 0, 0, 0.55), transparent 70%),
+    radial-gradient(rgba(255, 255, 255, 0.18) 1.5px, transparent 2.5px);
   background-size: auto, 22px 22px;
   background-position: 0 0, 0 0;
   background-repeat: repeat, no-repeat;
@@ -2771,8 +2771,9 @@ html[data-theme="light"] #app {
 
 html[data-theme="light"] .main {
   background-image:
-    radial-gradient(rgba(24, 35, 32, 0.13) 1px, transparent 1px),
-    radial-gradient(700px 460px at 50% 44%, rgba(24, 35, 32, 0.07), transparent 70%);
+    radial-gradient(rgba(24, 35, 32, 0.16) 1.5px, transparent 2.5px),
+    radial-gradient(700px 460px at 50% 44%, rgba(24, 35, 32, 0.1), transparent 70%);
+  background-size: 22px 22px, auto;
 }
 
 html[data-theme="light"] #app select option {
@@ -2900,6 +2901,22 @@ html[data-theme="dark"] .bs-logo-light {
 
 #app .sect-output {
   padding-top: 20px;
+}
+
+#app .canvas-slot {
+  background-color: var(--canvas);
+  background-image:
+    radial-gradient(620px 420px at 50% 44%, rgba(0, 0, 0, 0.55), transparent 70%),
+    radial-gradient(rgba(255, 255, 255, 0.18) 1.5px, transparent 2.5px);
+  background-size: auto, 22px 22px;
+}
+
+html[data-theme="light"] #app .canvas-slot {
+  background-color: var(--canvas);
+  background-image:
+    radial-gradient(rgba(24, 35, 32, 0.16) 1.5px, transparent 2.5px),
+    radial-gradient(700px 460px at 50% 44%, rgba(24, 35, 32, 0.1), transparent 70%);
+  background-size: 22px 22px, auto;
 }
 
 /* Mockup-parity pass: header scale, solid inputs/buttons, boxed switch, pill formats */
