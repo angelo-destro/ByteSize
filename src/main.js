@@ -105,6 +105,7 @@ function fmtDetail(fmt, s) {
 const els = {
   app: $("app"),
   versionBadge: $("versionBadge"),
+  updateBadge: $("updateBadge"),
   winMin: $("winMin"),
   winMax: $("winMax"),
   winClose: $("winClose"),
@@ -1421,6 +1422,29 @@ function setUpdateStatus(text, tone) {
   els.updateSpin.style.display = tone === "busy" ? "" : "none";
 }
 
+function syncUpdateBadge(info) {
+  const badge = els.updateBadge;
+  if (!badge) return;
+  const current = (info && info.current_version) || "";
+  const latest = ((info && info.latest_version) || "").replace(/^v/, "");
+  if (latest && latest !== current.replace(/^v/, "")) {
+    badge.textContent = `v${latest} available`;
+    badge.title = `Update v${latest} is available — click to view`;
+    badge.setAttribute("aria-label", `Update v${latest} is available. Open updates`);
+    badge.hidden = false;
+  } else {
+    badge.textContent = "";
+    badge.hidden = true;
+  }
+}
+
+async function checkUpdateSilently() {
+  try {
+    const info = await invoke("check_update");
+    if (info) syncUpdateBadge(info);
+  } catch (err) {}
+}
+
 function openUpdateDialog() {
   if (updateOpen) return;
   clearTimeout(updateCloseTimer);
@@ -1464,6 +1488,7 @@ async function runUpdateCheck() {
   updateBusy = true;
   try {
     const info = await invoke("check_update");
+    syncUpdateBadge(info);
     if (!updateOpen) return;
     els.updateLatest.textContent = "v" + (info?.latest_version || els.updateCurrent.textContent.replace(/^v/, ""));
     els.updateDate.textContent = info?.date || "—";
@@ -2339,6 +2364,7 @@ function init() {
   initTheme();
   setupWindowControls();
   syncAppVersion();
+  checkUpdateSilently();
   setupNativeDragDrop();
   setupHtmlDragDrop();
   setupCropDragging();
@@ -2346,12 +2372,15 @@ function init() {
   observeStage();
 
   els.app.addEventListener("click", handleAppClick);
-  els.versionBadge.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      openUpdateDialog();
-    }
-  });
+  for (const el of [els.versionBadge, els.updateBadge]) {
+    if (!el) continue;
+    el.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        openUpdateDialog();
+      }
+    });
+  }
   els.updateInstallBtn.addEventListener("click", installPendingUpdate);
   els.presetSelect.addEventListener("change", () => {
     const p = presetById(els.presetSelect.value);
