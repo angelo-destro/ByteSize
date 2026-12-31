@@ -446,7 +446,7 @@ html[data-theme="light"] .rail-btn .glyph-moon {
   gap: 5px;
   height: 26px;
   padding: 0 8px;
-  border-radius: 7px;
+  border-radius: 2px;
   border: 1px solid var(--line);
   background: var(--input);
   color: var(--muted);
@@ -457,7 +457,7 @@ html[data-theme="light"] .rail-btn .glyph-moon {
 }
 
 .center-crop[hidden] {
-  display: none;
+  display: inline-flex;
 }
 
 .center-crop .ic {
@@ -472,13 +472,14 @@ html[data-theme="light"] .rail-btn .glyph-moon {
 .center-crop:disabled {
   opacity: 0.42;
   cursor: default;
+  text-decoration: line-through;
 }
 
 .zoom-seg {
   display: flex;
   gap: 2px;
   padding: 2px;
-  border-radius: 8px;
+  border-radius: 2px;
   background: var(--seg-bg);
   border: 1px solid var(--line);
   flex: none;
@@ -487,7 +488,7 @@ html[data-theme="light"] .rail-btn .glyph-moon {
 .zoom-seg button {
   height: 23px;
   padding: 0 9px;
-  border-radius: 6px;
+  border-radius: 2px;
   font-family: var(--font-mono);
   font-size: 9px;
   font-weight: 600;
@@ -500,9 +501,9 @@ html[data-theme="light"] .rail-btn .glyph-moon {
 }
 
 .zoom-seg button.is-active {
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: none;
 }
 
 .canvas-slot {
@@ -2910,6 +2911,10 @@ html[data-theme="dark"] .bs-logo-light {
 #app .film-clear:hover:not(:disabled) {
   background: color-mix(in srgb, var(--danger) 16%, transparent);
   color: var(--danger);
+}
+
+#app .center-crop[hidden] {
+  display: inline-flex !important;
 }
 
 #app .flabel {
