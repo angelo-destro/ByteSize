@@ -532,13 +532,7 @@ function shrinkBtn(btn) {
 }
 
 function decoratePixelFx() {
-  els.app.querySelectorAll("#modeSeg button[data-mode]").forEach((btn) => {
-    if (btn.querySelector(".pop-ring")) return;
-    const ring = document.createElement("span");
-    ring.className = "pop-ring";
-    ring.setAttribute("aria-hidden", "true");
-    btn.prepend(ring);
-  });
+  // No landing-burst rings on the mode switch.
 }
 
 /* Output chips: the pill carries duplicated labels, counter-translated so

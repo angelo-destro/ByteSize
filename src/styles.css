@@ -3107,7 +3107,7 @@ html[data-theme="light"] #app {
 }
 
 #app .side .seg-ind-body {
-  box-shadow: none;
+  box-shadow: none !important;
 }
 
 #app .side .sw-row {
