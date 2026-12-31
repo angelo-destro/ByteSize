@@ -450,8 +450,8 @@ html[data-theme="light"] .rail-btn .glyph-moon {
   border: 1px solid var(--line);
   background: var(--input);
   color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 9px;
+  font-family: var(--font);
+  font-size: 12px;
   font-weight: 600;
   transition: background 0.18s, color 0.18s, border-color 0.18s;
 }
@@ -488,8 +488,8 @@ html[data-theme="light"] .rail-btn .glyph-moon {
   height: 23px;
   padding: 0 9px;
   border-radius: 2px;
-  font-family: var(--font-mono);
-  font-size: 9px;
+  font-family: var(--font);
+  font-size: 12px;
   font-weight: 600;
   color: var(--muted);
   transition: background 0.18s, color 0.18s;
@@ -810,8 +810,8 @@ html[data-theme="light"] .rail-btn .glyph-moon {
 }
 
 .film-count {
-  font-family: var(--font-mono);
-  font-size: 9px;
+  font-family: var(--font);
+  font-size: 10.5px;
   color: var(--faint);
 }
 
