@@ -3077,41 +3077,6 @@ html[data-theme="light"] #app {
   display: none;
 }
 
-#app .queue-drop {
-  flex: none;
-  border: 1.5px dashed var(--line-strong);
-  border-radius: 4px;
-  padding: 16px 12px;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  color: var(--muted);
-}
-
-#app .queue-drop .ic {
-  color: var(--accent);
-  margin-bottom: 2px;
-}
-
-#app .queue-drop b {
-  color: var(--ink);
-  font-size: 13px;
-}
-
-#app .queue-drop > span {
-  font-size: 11.5px;
-}
-
-#app .queue-drop-acts {
-  display: flex;
-  gap: 8px;
-  margin-top: 8px;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-
 #app .top-acts .rail-btn {
   flex: none;
 }
