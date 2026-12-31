@@ -2917,6 +2917,14 @@ html[data-theme="dark"] .bs-logo-light {
   letter-spacing: 0.08em;
 }
 
+#app .telemetry.summary {
+  margin: 16px 16px 0;
+}
+
+#app .settings-scroll {
+  scrollbar-gutter: auto;
+}
+
 #app .canvas-slot {
   background-color: var(--canvas);
   background-image:
