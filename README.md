@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="branding/evergreen-line-icon.svg" alt="ByteSize icon" width="96" height="96" />
+  <img src="branding/peaks-icon.svg" alt="ByteSize icon" width="96" height="96" />
 </p>
 
 <h1 align="center">ByteSize</h1>
